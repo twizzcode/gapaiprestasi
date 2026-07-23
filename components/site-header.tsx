@@ -1,7 +1,6 @@
 "use client"
 
 import { Fragment } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
@@ -43,11 +42,10 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
-      <div className="hidden h-(--header-height) w-(--sidebar-width) shrink-0 items-center gap-2 border-r px-4 md:flex bg-sidebar">
-        <Image src="/icon/sd.webp" alt="Indonesia" width={32} height={32} className="size-8 rounded-md object-cover" />
+      <div className="hidden h-(--header-height) w-(--sidebar-width) shrink-0 items-center border-r bg-sidebar px-4 md:flex">
         <div className="grid leading-tight">
-          <span className="font-semibold">Indonesia</span>
-          <span className="text-xs text-muted-foreground">Education</span>
+          <span className="font-semibold">Gerbang Prestasi</span>
+          <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
         </div>
       </div>
       <div className="flex h-(--header-height) flex-1 items-center gap-2 px-4">
@@ -92,6 +90,9 @@ export function SiteHeader() {
           </BreadcrumbList>
         </Breadcrumb>
         <SearchForm className="w-full sm:ml-auto sm:w-auto" />
+        <Button nativeButton={false} render={<Link href="/lomba/tambah" />} size="sm">
+          Tambah Lomba
+        </Button>
       </div>
     </header>
   )

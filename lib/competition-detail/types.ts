@@ -68,6 +68,7 @@ export type CompetitionDocument = {
   description?: string
   category: "guidebook" | "template" | "announcement" | "statement" | "finalist" | "winner" | "presentation" | "recording" | "other"
   year: number
+  folder?: string
   fileType?: string
   fileSize?: number
   url: string

@@ -1,5 +1,8 @@
 "use client"
 
+import { useRouter } from "next/navigation"
+
+import { authClient } from "@/lib/auth-client"
 import {
   Avatar,
   AvatarFallback,
@@ -32,7 +35,27 @@ export function NavUser({
     avatar: string
   }
 }) {
+  const router = useRouter()
   const { isMobile } = useSidebar()
+  const { data: session, isPending } = authClient.useSession()
+  const currentUser = session?.user
+  const displayUser = {
+    name: isPending ? "Memuat..." : currentUser?.name || user.name,
+    email: isPending ? "Mengecek sesi" : currentUser?.email || "Belum login",
+    avatar: currentUser?.image || user.avatar,
+  }
+  const fallback = displayUser.name.slice(0, 2).toUpperCase()
+
+  function signIn() {
+    const callbackURL = window.location.origin
+    window.location.href = `http://lvh.me:3000/login?callbackURL=${encodeURIComponent(callbackURL)}`
+  }
+
+  async function signOut() {
+    await authClient.signOut()
+    router.refresh()
+  }
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -46,12 +69,12 @@ export function NavUser({
             }
           >
             <Avatar>
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback>CN</AvatarFallback>
+              <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
+              <AvatarFallback>{fallback}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs">{user.email}</span>
+              <span className="truncate font-medium">{displayUser.name}</span>
+              <span className="truncate text-xs">{displayUser.email}</span>
             </div>
             <HugeiconsIcon icon={UnfoldMoreIcon} strokeWidth={2} className="ml-auto size-4" />
           </DropdownMenuTrigger>
@@ -65,12 +88,12 @@ export function NavUser({
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar>
-                    <AvatarImage src={user.avatar} alt={user.name} />
-                    <AvatarFallback>CN</AvatarFallback>
+                    <AvatarImage src={displayUser.avatar} alt={displayUser.name} />
+                    <AvatarFallback>{fallback}</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{user.name}</span>
-                    <span className="truncate text-xs">{user.email}</span>
+                    <span className="truncate font-medium">{displayUser.name}</span>
+                    <span className="truncate text-xs">{displayUser.email}</span>
                   </div>
                 </div>
               </DropdownMenuLabel>
@@ -99,10 +122,17 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <HugeiconsIcon icon={LogoutIcon} strokeWidth={2} />
-                Log out
-              </DropdownMenuItem>
+              {currentUser ? (
+                <DropdownMenuItem onClick={() => void signOut()}>
+                  <HugeiconsIcon icon={LogoutIcon} strokeWidth={2} />
+                  Log out
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={signIn}>
+                  <HugeiconsIcon icon={LogoutIcon} strokeWidth={2} />
+                  Login
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>

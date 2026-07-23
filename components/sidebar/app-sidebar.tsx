@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 
 import { NavMain } from "@/components/sidebar/nav-main"
 import { NavProjects } from "@/components/sidebar/nav-projects"
@@ -15,7 +14,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Settings05Icon, ChartRingIcon, SentIcon, CropIcon, PieChartIcon, MapsIcon } from "@hugeicons/core-free-icons"
+import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Settings05Icon, ChartRingIcon, SentIcon, CropIcon, PieChartIcon, MapsIcon, Clock01Icon } from "@hugeicons/core-free-icons"
 
 const data = {
   user: {
@@ -104,6 +103,13 @@ const data = {
         <HugeiconsIcon icon={SentIcon} strokeWidth={2} />
       ),
     },
+    {
+      title: "Changelog",
+      url: "/changelog",
+      icon: (
+        <HugeiconsIcon icon={Clock01Icon} strokeWidth={2} />
+      ),
+    },
   ],
   projects: [
     {
@@ -131,6 +137,11 @@ const data = {
 }
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [activeLevel, setActiveLevel] = React.useState<SchoolLevel>(data.schoolLevels[0])
+  const changeLevel = (level: SchoolLevel) => {
+    setActiveLevel(level)
+    localStorage.setItem("schoolLevel", level.name)
+    window.dispatchEvent(new CustomEvent("schoolLevelChange", { detail: level.name }))
+  }
 
   return (
     <Sidebar
@@ -138,18 +149,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       {...props}
     >
       <SidebarHeader className="p-0">
-        <div className="flex min-h-(--header-height) items-center gap-2 border-b px-4 py-2 md:hidden">
-          <Image src="/icon/sd.webp" alt="Indonesia" width={32} height={32} className="size-8 rounded-md object-cover" />
+        <div className="flex min-h-(--header-height) items-center border-b px-4 py-2 md:hidden">
           <div className="grid leading-tight">
-            <span className="font-semibold">Indonesia</span>
-            <span className="text-xs text-muted-foreground">Education</span>
+            <span className="font-semibold">Gerbang Prestasi</span>
+            <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
           </div>
         </div>
         <div className="p-2">
           <TeamSwitcher
             levels={data.schoolLevels}
             activeLevel={activeLevel}
-            onLevelChange={setActiveLevel}
+            onLevelChange={changeLevel}
           />
         </div>
       </SidebarHeader>

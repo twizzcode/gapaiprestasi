@@ -140,6 +140,7 @@ function makeYear(seed: ProgramSeed, year: number): CompetitionYear {
       name: `${name} ${seed.name} ${year}`,
       category: index === 0 ? "guidebook" : index === 1 ? "other" : index === 2 ? "announcement" : finished ? "winner" : "finalist",
       year,
+      folder: seed.slug === "osn-nasional" && year === 2026 ? (index < 2 ? "Pedoman dan Pendaftaran" : "Pengumuman") : undefined,
       fileType: "PDF",
       fileSize: 700000 + index * 180000,
       url: `https://example.com/${seed.slug}/${year}/${index}`,
