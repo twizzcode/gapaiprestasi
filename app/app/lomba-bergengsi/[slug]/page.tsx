@@ -33,16 +33,32 @@ export default async function Page({
   const activeTab = isCompetitionTab(query.tab) ? query.tab : "summary"
 
   return (
-    <div className="flex flex-1 flex-col gap-4 px-4 py-6 md:py-0">
-      <CompetitionDetailHeader program={program} year={year} />
-      <CompetitionMobileSheet years={program.availableYears} selectedYear={selectedYear} year={year} />
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="flex flex-1 flex-col gap-4 px-4 py-4">
+      <CompetitionDetailHeader
+        program={program}
+        year={year}
+        years={program.availableYears}
+        selectedYear={selectedYear}
+        mobileSidebarAction={
+          <CompetitionMobileSheet
+            years={program.availableYears}
+            selectedYear={selectedYear}
+            year={year}
+          />
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <main className="min-w-0 space-y-4">
           <CompetitionDetailTabs activeTab={activeTab} />
-          {activeTab === "summary" && <CompetitionSummaryTab program={program} year={year} />}
-          {activeTab === "detail" && <CompetitionDetailTab program={program} year={year} />}
-          {activeTab === "schemes" && <CompetitionSchemesTab year={year} />}
-          {activeTab === "timeline" && <CompetitionTimelineTab year={year} />}
+          {activeTab === "summary" ? (
+            <CompetitionSummaryTab program={program} year={year} />
+          ) : activeTab === "detail" ? (
+            <CompetitionDetailTab program={program} year={year} />
+          ) : activeTab === "schemes" ? (
+            <CompetitionSchemesTab year={year} />
+          ) : activeTab === "timeline" ? (
+            <CompetitionTimelineTab year={year} />
+          ) : null}
         </main>
         <CompetitionSidebar years={program.availableYears} selectedYear={selectedYear} year={year} />
       </div>
