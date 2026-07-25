@@ -29,6 +29,41 @@
       "when": 1784774400000,
       "tag": "0003_competition_payload",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1784774400001,
+      "tag": "0004_prestigious_competition_payload",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1784851200000,
+      "tag": "0005_competition_form_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1784937600000,
+      "tag": "0006_saved_competition",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1785024000000,
+      "tag": "0007_liked_competition",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1785110400000,
+      "tag": "0008_drop_liked_competition",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 export * from "./auth-schema"
 
-import { boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core"
+import { user } from "./auth-schema"
 
 export const competition = pgTable("competition", {
   id: text("id").primaryKey(),
@@ -14,6 +15,16 @@ export const competition = pgTable("competition", {
   location: text("location").notNull(),
   deadline: text("deadline").notNull(),
   registrationUrl: text("registration_url"),
+  guideUrl: text("guide_url"),
+  organizerAddress: text("organizer_address"),
+  organizerDescription: text("organizer_description"),
+  organizerInstagram: text("organizer_instagram"),
+  organizerTiktok: text("organizer_tiktok"),
+  organizerWebsite: text("organizer_website"),
+  organizerWhatsapp: text("organizer_whatsapp"),
+  categories: jsonb("categories").$type<string[]>(),
+  registrationWaves: jsonb("registration_waves").$type<Array<{ start: string; end: string; fees: Record<string, string> }>>(),
+  posterUrls: jsonb("poster_urls").$type<string[]>(),
   logoUrl: text("logo_url"),
   posterUrl: text("poster_url"),
   payload: jsonb("payload"),
@@ -26,6 +37,12 @@ export const competition = pgTable("competition", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 
+export const savedCompetition = pgTable("saved_competition", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  competitionId: text("competition_id").notNull().references(() => competition.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.competitionId] })])
+
 export const prestigiousCompetition = pgTable("prestigious_competition", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -37,6 +54,7 @@ export const prestigiousCompetition = pgTable("prestigious_competition", {
   deadline: text("deadline").notNull(),
   status: text("status").notNull(),
   logoUrl: text("logo_url"),
+  payload: jsonb("payload"),
   stars: integer("stars").notNull().default(0),
   isPublished: boolean("is_published").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),

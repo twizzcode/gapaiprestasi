@@ -1,0 +1,10 @@
+ALTER TABLE "competition" ADD COLUMN "guide_url" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_address" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_description" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_instagram" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_tiktok" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_website" text;
+ALTER TABLE "competition" ADD COLUMN "organizer_whatsapp" text;
+ALTER TABLE "competition" ADD COLUMN "categories" jsonb;
+ALTER TABLE "competition" ADD COLUMN "registration_waves" jsonb;
+ALTER TABLE "competition" ADD COLUMN "poster_urls" jsonb;
