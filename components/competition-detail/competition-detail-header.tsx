@@ -20,6 +20,7 @@ type Props = {
   years: number[]
   selectedYear: number
   mobileSidebarAction?: ReactNode
+  badges?: string[]
 }
 
 export function CompetitionDetailHeader({
@@ -28,6 +29,7 @@ export function CompetitionDetailHeader({
   years,
   selectedYear,
   mobileSidebarAction,
+  badges,
 }: Props) {
   const [isSaved, setIsSaved] = useState(false)
   const [isStarred, setIsStarred] = useState(false)
@@ -36,21 +38,25 @@ export function CompetitionDetailHeader({
     <section className="py-8 md:py-12">
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col items-center gap-5 md:flex-row md:items-stretch md:justify-center">
-          <div className="flex h-32 w-48 shrink-0 items-center justify-center rounded-xl border bg-muted text-3xl font-semibold md:h-44 md:w-[16.5rem] md:text-4xl">
-            {program.shortName?.slice(0, 3) ?? program.name.slice(0, 2)}
+          <div className={`flex aspect-[3/2] w-48 shrink-0 items-center justify-center bg-contain bg-center bg-no-repeat p-3 text-3xl font-semibold md:w-[16.5rem] md:text-4xl ${program.logoUrl ? "" : "rounded-xl border bg-muted"}`} style={program.logoUrl ? { backgroundImage: `url(${program.logoUrl})` } : undefined}>
+            {!program.logoUrl && (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
           </div>
           <div className="min-w-0 space-y-3">
             <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-5xl">
-              {program.name} {year.year}
+              {program.name}
             </h1>
             <p className="max-w-3xl text-sm leading-6 text-muted-foreground md:text-base">
               {program.description}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Badge>{programStatusLabels[year.status]}</Badge>
-              <Badge variant="secondary">{program.level}</Badge>
-              <Badge variant="secondary">{registrationMethodLabels[year.registrationMethod]}</Badge>
-              {program.isVerified && <Badge variant="outline">Terverifikasi</Badge>}
+              {badges ? badges.filter(Boolean).map((badge, index) => <Badge key={`${badge}-${index}`} variant="secondary">{badge}</Badge>) : (
+                <>
+                  <Badge>{programStatusLabels[year.status]}</Badge>
+                  <Badge variant="secondary">{program.level}</Badge>
+                  <Badge variant="secondary">{registrationMethodLabels[year.registrationMethod]}</Badge>
+                  {program.isVerified && <Badge variant="outline">Terverifikasi</Badge>}
+                </>
+              )}
             </div>
             {program.officialWebsite && (
               <div className="flex flex-wrap items-center justify-between gap-2">

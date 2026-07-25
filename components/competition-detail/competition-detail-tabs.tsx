@@ -68,7 +68,7 @@ export function CompetitionYearSelector({
     <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
       <nav aria-label="Tahun penyelenggaraan" className="min-w-0 flex-1 overflow-x-auto rounded-xl border bg-card p-1">
         <div className="flex min-w-max gap-1">
-          {[...years].reverse().map((year) => (
+          {[...years].sort((a, b) => a - b).map((year) => (
             <Link
               key={year}
               href={hrefFor(year)}

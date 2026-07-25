@@ -11,6 +11,8 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import type { ReactNode } from "react"
+
 import type { CompetitionYear } from "@/lib/competition-detail/types"
 import { fileSizeLabel } from "./competition-utils"
 
@@ -18,6 +20,7 @@ type Props = {
   years: number[]
   selectedYear: number
   year: CompetitionYear
+  headerAction?: ReactNode
 }
 
 function documentIcon(fileType?: string) {
@@ -100,8 +103,13 @@ export function CompetitionSidebar(props: Props) {
     <aside className="sticky top-[calc(var(--header-height)+1rem)] hidden h-[calc(100svh-var(--header-height)-2rem)] lg:block">
       <Sidebar side="right" collapsible="none" className="h-full w-full rounded-xl border bg-card p-4 text-card-foreground">
         <SidebarHeader className="px-2 pt-0 pb-2">
-          <h2 className="text-base font-semibold text-foreground">Dokumen Kompetisi</h2>
-          <p className="text-sm text-muted-foreground">Pilih dokumen berdasarkan tahun.</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Dokumen Kompetisi</h2>
+              <p className="text-sm text-muted-foreground">Pilih dokumen berdasarkan tahun.</p>
+            </div>
+            {props.headerAction}
+          </div>
         </SidebarHeader>
         <CompetitionSidebarContent {...props} />
       </Sidebar>

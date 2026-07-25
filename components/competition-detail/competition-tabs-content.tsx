@@ -21,6 +21,17 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
+function statusFromDeadline(date?: string) {
+  if (!date) return "Belum ada deadline"
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+
+  return target >= today ? "Dibuka" : "Tutup"
+}
+
 function EmptyState({ title, action }: { title: string; action?: string }) {
   return (
     <div className="rounded-xl border bg-card p-6 text-center">
@@ -32,30 +43,51 @@ function EmptyState({ title, action }: { title: string; action?: string }) {
 }
 
 export function CompetitionSummaryTab({ program, year }: Props) {
+  const fields = [
+    ["Kategori", program.category.join(", ")],
+    ["Peserta", year.eligibility.participantFormat],
+    ["Penyelenggara", program.organizer.name],
+    ["Informasi Tambahan", year.eligibility.summary],
+    ["Deadline", year.nearestDeadline?.date ? formatDate(year.nearestDeadline.date) : "Belum tersedia"],
+    ["Status", statusFromDeadline(year.nearestDeadline?.date)],
+  ]
+
   return (
     <div className="rounded-xl border bg-card px-4 md:px-5">
       <Card title="Tentang Program">
         <p>{year.summary}</p>
-        <dl className="mt-4 grid gap-3">
-          <div className="flex gap-2"><dt className="text-foreground">Penyelenggara:</dt><dd>{program.organizer.name}</dd></div>
-          <div className="flex gap-2"><dt className="text-foreground">Tingkat:</dt><dd>{program.level}</dd></div>
+        <Separator className="my-4" />
+        <dl className="grid gap-3">
+          {fields.map(([label, value]) => (
+            <div key={label} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
+              <dt className="font-medium text-foreground">{label}</dt>
+              <dd>{label === "Status" ? <Badge variant="secondary">{value}</Badge> : value}</dd>
+            </div>
+          ))}
         </dl>
       </Card>
     </div>
   )
 }
 
-export function CompetitionDetailTab({ program, year }: Props) {
-  const sections = ["Latar Belakang", "Tujuan", "Ketentuan Umum", "Ketentuan Peserta", "Ketentuan Tim", "Ketentuan Pembimbing", "Ketentuan Karya atau Proposal", "Sistem Seleksi", "Sistem Penilaian", "Ketentuan Diskualifikasi", "Hadiah dan Penghargaan", "Kontak Penyelenggara"]
+export function CompetitionDetailTab({ year }: Props) {
+  const sections = (() => {
+    try {
+      const parsed = JSON.parse(year.description ?? "") as Array<{ title: string; content: string }>
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  })()
+
+  if (!sections.length) return <EmptyState title="Detail program belum tersedia" action="Tambah Informasi" />
 
   return (
     <div className="space-y-3">
       {sections.map((section) => (
-        <section key={section} className="rounded-xl border bg-card p-4">
-          <h2 className="text-base font-semibold">{section}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            {section === "Kontak Penyelenggara" ? `${program.organizer.name}. Pantau tautan resmi untuk kontak terbaru.` : year.description}
-          </p>
+        <section key={section.title} className="rounded-xl border bg-card p-4">
+          <h2 className="text-base font-semibold">{section.title}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{section.content}</p>
         </section>
       ))}
     </div>
@@ -63,7 +95,7 @@ export function CompetitionDetailTab({ program, year }: Props) {
 }
 
 export function CompetitionSchemesTab({ year }: { year: CompetitionYear }) {
-  if (!year.schemes.length) return <EmptyState title={`Cabang ${year.year} belum tersedia`} action="Laporkan Perubahan" />
+  if (!year.schemes.length) return <EmptyState title="Cabang belum tersedia" action="Laporkan Perubahan" />
 
   return (
     <div className="grid gap-4">
@@ -121,7 +153,7 @@ function timelineActiveIndex(year: CompetitionYear) {
 }
 
 export function CompetitionTimelineTab({ year }: { year: CompetitionYear }) {
-  if (!year.timeline.length) return <EmptyState title={`Timeline ${year.year} belum diumumkan`} action={`Lihat Tahun ${year.year - 1}`} />
+  if (!year.timeline.length) return <EmptyState title="Timeline belum diumumkan" action={`Lihat Tahun ${year.year - 1}`} />
 
   return (
     <section className="rounded-xl border bg-card p-4 md:p-5" aria-label={`Timeline ${year.year}`}>
@@ -146,10 +178,11 @@ export function CompetitionTimelineTab({ year }: { year: CompetitionYear }) {
 }
 
 export function CompetitionDocumentsTab({ year }: { year: CompetitionYear }) {
-  if (!year.documents.length) return <EmptyState title={`Dokumen ${year.year} belum tersedia`} action="Tambahkan Informasi" />
+  if (!year.documents.length) return <EmptyState title="Dokumen Kompetisi belum tersedia" action="Tambahkan Informasi" />
 
   return (
     <div className="space-y-3">
+      <h2 className="text-lg font-semibold tracking-tight">Dokumen Kompetisi</h2>
       {year.documents.map((document) => (
         <article key={document.id} className="rounded-xl border bg-card p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
