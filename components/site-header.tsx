@@ -4,7 +4,6 @@ import { Fragment } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
-import { SearchForm } from "@/components/sidebar/search-form"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useSidebar } from "@/components/ui/sidebar"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Home01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons"
+import { Bookmark02Icon, Home01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons"
 
 const breadcrumbLabels: Record<string, string> = {
   beasiswa: "Beasiswa",
@@ -27,9 +26,10 @@ const breadcrumbLabels: Record<string, string> = {
   "lomba-bergengsi": "Lomba Bergengsi",
   panduan: "Panduan",
   pengaturan: "Pengaturan",
+  simpan: "Simpan",
 }
 
-export function SiteHeader() {
+export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: boolean }) {
   const { toggleSidebar } = useSidebar()
   const pathname = usePathname()
   const breadcrumbs = pathname
@@ -39,6 +39,7 @@ export function SiteHeader() {
       href: `/${segments.slice(0, index + 1).join("/")}`,
       label: breadcrumbLabels[segment] ?? segment,
     }))
+  const showAddCompetition = canAddCompetition && pathname === "/lomba"
 
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
@@ -89,10 +90,18 @@ export function SiteHeader() {
             })}
           </BreadcrumbList>
         </Breadcrumb>
-        <SearchForm className="w-full sm:ml-auto sm:w-auto" />
-        <Button nativeButton={false} render={<Link href="/lomba/tambah" />} size="sm">
-          Tambah Lomba
-        </Button>
+        <div className="ml-auto" />
+        {showAddCompetition && (
+          <>
+            <Button nativeButton={false} render={<Link href="/simpan" />} size="sm" variant="outline">
+              <HugeiconsIcon icon={Bookmark02Icon} className="size-4" />
+              Simpan
+            </Button>
+            <Button nativeButton={false} render={<Link href="/lomba/tambah" />} size="sm">
+              Tambah Lomba
+            </Button>
+          </>
+        )}
       </div>
     </header>
   )

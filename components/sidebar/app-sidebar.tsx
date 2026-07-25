@@ -14,7 +14,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Settings05Icon, ChartRingIcon, SentIcon, CropIcon, PieChartIcon, MapsIcon, Clock01Icon } from "@hugeicons/core-free-icons"
+import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Settings05Icon, ChartRingIcon, SentIcon, CropIcon, PieChartIcon, MapsIcon, Clock01Icon, Bookmark02Icon } from "@hugeicons/core-free-icons"
 
 const data = {
   user: {
@@ -70,6 +70,14 @@ const data = {
           url: "/lomba-bergengsi",
         },
       ],
+    },
+    {
+      title: "Simpan",
+      url: "/simpan",
+      description: "Lomba tersimpan",
+      icon: (
+        <HugeiconsIcon icon={Bookmark02Icon} strokeWidth={2} />
+      ),
     },
     {
       title: "Panduan",
