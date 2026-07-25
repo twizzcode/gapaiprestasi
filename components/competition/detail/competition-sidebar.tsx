@@ -2,6 +2,7 @@
 
 import { ArrowRight01Icon, ArrowUpRight01Icon, DocIcon, Download01Icon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PptIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import Link from "next/link"
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/components/ui/sidebar"
 import type { ReactNode } from "react"
 
-import type { CompetitionYear } from "@/lib/competition-detail/types"
+import type { CompetitionYear } from "@/lib/competition/detail/types"
 import { fileSizeLabel } from "./competition-utils"
 
 type Props = {
@@ -39,35 +40,25 @@ function CompetitionSidebarContent({ year }: Props) {
   const looseDocuments = folders.get("") ?? []
   const folderEntries = Array.from(folders).filter(([folder]) => folder)
 
-  const handleOpenDocument = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer")
-  }
-
-  const handleDownloadDocument = (e: React.MouseEvent, url: string) => {
-    e.stopPropagation()
-    const link = document.createElement("a")
-    link.href = url
-    link.download = ""
-    link.click()
-  }
-
   const renderDocument = (document: CompetitionYear["documents"][number]) => (
     <SidebarMenuItem key={document.id}>
-      <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted cursor-pointer" onClick={() => handleOpenDocument(document.url)}>
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-          <HugeiconsIcon icon={documentIcon(document.fileType)} strokeWidth={2} className="size-5" />
-        </span>
-        <span className="grid min-w-0 flex-1 gap-1">
-          <span className="truncate text-sm">{document.name}</span>
-          <span className="text-xs text-muted-foreground">{document.fileType ?? "File"} · {fileSizeLabel(document.fileSize)}</span>
-        </span>
+      <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+        <Link className="flex min-w-0 flex-1 items-center gap-3" href={document.url} target="_blank" rel="noreferrer">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <HugeiconsIcon icon={documentIcon(document.fileType)} strokeWidth={2} className="size-5" />
+          </span>
+          <span className="grid min-w-0 flex-1 gap-1">
+            <span className="truncate text-sm">{document.name}</span>
+            <span className="text-xs text-muted-foreground">{document.fileType ?? "File"} · {fileSizeLabel(document.fileSize)}</span>
+          </span>
+        </Link>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={(e) => { e.stopPropagation(); handleOpenDocument(document.url); }} className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Buka dokumen">
+          <Link href={document.url} target="_blank" rel="noreferrer" className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Buka dokumen">
             <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-          </button>
-          <button type="button" onClick={(e) => handleDownloadDocument(e, document.url)} className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Unduh dokumen">
+          </Link>
+          <a href={document.url} download className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Unduh dokumen">
             <HugeiconsIcon icon={Download01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-          </button>
+          </a>
         </div>
       </div>
     </SidebarMenuItem>

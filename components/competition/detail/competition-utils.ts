@@ -1,13 +1,4 @@
-import type { ProgramStatus, TimelineStatus } from "@/lib/competition-detail/types"
-
-export const programStatusLabels: Record<ProgramStatus, string> = {
-  coming_soon: "Segera Dibuka",
-  open: "Dibuka",
-  closing_soon: "Segera Ditutup",
-  ongoing: "Sedang Berlangsung",
-  closed: "Ditutup",
-  finished: "Selesai",
-}
+import type { TimelineStatus } from "@/lib/competition/detail/types"
 
 export const timelineStatusLabels: Record<TimelineStatus, string> = {
   upcoming: "Akan datang",

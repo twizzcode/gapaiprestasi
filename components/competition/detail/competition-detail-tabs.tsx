@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
-import { competitionTabs, type CompetitionTab } from "@/lib/competition-detail/tabs"
+import { competitionTabs, type CompetitionTab } from "@/lib/competition/detail/tabs"
 import { cn } from "@/lib/utils"
 
 export function CompetitionDetailTabs({ activeTab }: { activeTab: CompetitionTab }) {
@@ -15,8 +15,11 @@ export function CompetitionDetailTabs({ activeTab }: { activeTab: CompetitionTab
   const hrefFor = useCallback(
     (tab: string) => {
       const params = new URLSearchParams(searchParams.toString())
-      params.set("tab", tab)
-      return `${pathname}?${params.toString()}`
+      if (tab === "summary") params.delete("tab")
+      else params.set("tab", tab)
+      const search = params.toString()
+
+      return search ? `${pathname}?${search}` : pathname
     },
     [pathname, searchParams]
   )

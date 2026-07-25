@@ -3,15 +3,21 @@
 import { Bookmark02Icon, SentIcon, StarIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Fragment, useState, type ReactNode } from "react"
+import Image from "next/image"
 import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
-import type { CompetitionProgram, CompetitionYear } from "@/lib/competition-detail/types"
+import type { CompetitionProgram, CompetitionYear } from "@/lib/competition/detail/types"
+import { programStatusLabels } from "@/lib/competition/detail/status"
 import { CompetitionYearSelector } from "./competition-detail-tabs"
-import { formatDate, programStatusLabels, registrationMethodLabels } from "./competition-utils"
+import { formatDate, registrationMethodLabels } from "./competition-utils"
 
 function websiteLabel(url: string) {
-  return new URL(url).hostname.replace(/^www\./, "")
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return url
+  }
 }
 
 type Props = {
@@ -38,8 +44,8 @@ export function CompetitionDetailHeader({
     <section className="py-8 md:py-12">
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col items-center gap-5 md:flex-row md:items-stretch md:justify-center">
-          <div className={`flex aspect-[3/2] w-48 shrink-0 items-center justify-center bg-contain bg-center bg-no-repeat p-3 text-3xl font-semibold md:w-[16.5rem] md:text-4xl ${program.logoUrl ? "" : "rounded-xl border bg-muted"}`} style={program.logoUrl ? { backgroundImage: `url(${program.logoUrl})` } : undefined}>
-            {!program.logoUrl && (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
+          <div className={`relative flex aspect-[3/2] w-48 shrink-0 items-center justify-center p-3 text-3xl font-semibold md:w-[16.5rem] md:text-4xl ${program.logoUrl ? "" : "rounded-xl border bg-muted"}`}>
+            {program.logoUrl ? <Image src={program.logoUrl} alt={`Logo ${program.name}`} fill sizes="(min-width: 768px) 16.5rem, 12rem" className="object-contain p-3" /> : (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
           </div>
           <div className="min-w-0 space-y-3">
             <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-5xl">
