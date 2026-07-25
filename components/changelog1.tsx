@@ -1,97 +1,64 @@
-import { ArrowUpRight } from "lucide-react";
-import Image from "next/image";
+import { ArrowUpRight } from "lucide-react"
+import Image from "next/image"
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 export type ChangelogEntry = {
-  version: string;
-  date: string;
-  title: string;
-  description: string;
-  items?: string[];
-  image?: string;
+  version: string
+  date: string
+  title: string
+  description: string
+  items?: string[]
+  image?: string
   button?: {
-    url: string;
-    text: string;
-  };
-};
+    url: string
+    text: string
+  }
+}
 
 export interface Changelog1Props {
-  className?: string;
-  title?: string;
-  description?: string;
-  entries?: ChangelogEntry[];
+  className?: string
+  title?: string
+  description?: string
+  entries?: ChangelogEntry[]
 }
 
 export const defaultEntries: ChangelogEntry[] = [
   {
-    version: "Version 1.3.0",
-    date: "15 November 2024",
-    title: "Enhanced Analytics Dashboard",
+    version: "Version 0.0.2",
+    date: "Unreleased",
+    title: "Competition platform improvements",
     description:
-      "We've completely redesigned our analytics dashboard to provide deeper insights and improved visualizations of your data.",
+      "Update pengembangan sebelum rilis stabil 1.0.0 untuk alur lomba, admin, API, dan database.",
     items: [
-      "Interactive data visualizations with real-time updates",
-      "Customizable dashboard widgets",
-      "Export analytics in multiple formats (CSV, PDF, Excel)",
-      "New reporting templates for common use cases",
-      "Improved data filtering and segmentation options",
-    ],
-    image:
-      "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-aspect-video-1.svg",
-    button: {
-      url: "https://shadcnblocks.com",
-      text: "Learn more",
-    },
-  },
-  {
-    version: "Version 1.2.5",
-    date: "7 October 2024",
-    title: "Mobile App Launch",
-    description:
-      "We're excited to announce the launch of our mobile application, available now on iOS and Android platforms.",
-    items: [
-      "Native mobile experience for on-the-go productivity",
-      "Offline mode support for working without internet connection",
-      "Push notifications for important updates",
-      "Biometric authentication for enhanced security",
+      "Tambah halaman admin untuk mengelola lomba dan lomba bergengsi",
+      "Tambah API kompetisi untuk view, save, like, upload file, dan review admin",
+      "Tambah schema database untuk payload lomba, simpan lomba, dan engagement",
+      "Perbaiki alur browse lomba dengan detail modal, halaman simpan, loading state, dan form submit",
+      "Rapikan navigasi, sidebar, detail kompetisi, dan dokumentasi internal",
     ],
   },
   {
-    version: "Version 1.2.1",
-    date: "23 September 2024",
-    title: "New features and improvements",
+    version: "Version 0.0.1",
+    date: "Initial development",
+    title: "Initial app foundation",
     description:
-      "Here are the latest updates and improvements to our platform. We are always working to improve our platform and your experience.",
+      "Fondasi awal Gerbang Prestasi untuk eksplorasi lomba, beasiswa, panduan, dan detail kompetisi.",
     items: [
-      "Added new feature to export data",
-      "Improved performance and speed",
-      "Fixed minor bugs and issues",
-      "Added new feature to import data",
+      "Tambah struktur route aplikasi utama",
+      "Tambah layout dasar, sidebar, header, dan theme provider",
+      "Tambah halaman lomba bergengsi, beasiswa, panduan, dan pengaturan",
+      "Tambah komponen detail kompetisi dan mock data awal",
+      "Siapkan konfigurasi Next.js, Tailwind, shadcn, lint, dan typecheck",
     ],
-    image:
-      "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-aspect-video-1.svg",
   },
-  {
-    version: "Version 1.0.0",
-    date: "31 August 2024",
-    title: "First version of our platform",
-    description:
-      "Introducing a new platform to help you manage your projects and tasks. We are excited to launch our platform and help you get started. We are always working to improve our platform and your experience.",
-    image:
-      "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/placeholder-aspect-video-1.svg",
-    button: {
-      url: "https://shadcnblocks.com",
-      text: "Learn more",
-    },
-  },
-];
+]
 
 const Changelog1 = ({
   title = "Changelog",
-  description = "Get the latest updates and improvements to our platform.",
+  description = "Riwayat perubahan Gerbang Prestasi sebelum rilis stabil 1.0.0.",
   entries = defaultEntries,
   className,
 }: Changelog1Props) => {
@@ -108,11 +75,11 @@ const Changelog1 = ({
         </div>
         <div className="mx-auto mt-16 max-w-3xl space-y-16 md:mt-24 md:space-y-24">
           {entries.map((entry, index) => (
-              <div
-                key={index}
-                className="relative flex flex-col gap-4 md:flex-row md:gap-16"
-              >
-                <div className="sticky top-20 flex h-min w-64 shrink-0 items-center gap-4 md:top-24">
+            <div
+              key={index}
+              className="relative flex flex-col gap-4 md:flex-row md:gap-16"
+            >
+              <div className="sticky top-20 flex h-min w-64 shrink-0 items-center gap-4 md:top-24">
                 <Badge variant="secondary" className="text-xs">
                   {entry.version}
                 </Badge>
@@ -147,7 +114,15 @@ const Changelog1 = ({
                   />
                 )}
                 {entry.button && (
-                  <Button variant="link" className="mt-4 self-end" render={<a href={entry.button.url} target="_blank" />} nativeButton={false}>{entry.button.text}<ArrowUpRight className="h-4 w-4" /></Button>
+                  <Button
+                    variant="link"
+                    className="mt-4 self-end"
+                    render={<a href={entry.button.url} target="_blank" />}
+                    nativeButton={false}
+                  >
+                    {entry.button.text}
+                    <ArrowUpRight className="h-4 w-4" />
+                  </Button>
                 )}
               </div>
             </div>
@@ -155,7 +130,7 @@ const Changelog1 = ({
         </div>
       </div>
     </section>
-  );
-};
+  )
+}
 
-export { Changelog1 };
+export { Changelog1 }
