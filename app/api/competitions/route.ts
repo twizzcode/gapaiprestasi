@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/db"
 import { competition } from "@/db/schema"
 import { requireAuth } from "@/lib/auth-utils"
+import { maxCompetitionPosterFiles, maxCompetitionPosterTotalSize } from "@/lib/competition/upload"
+import { competitionPriceRange, formatCompetitionDate } from "@/lib/competition/utils"
 import { r2, r2Bucket } from "@/lib/r2"
 import { desc, eq } from "drizzle-orm"
 
@@ -14,32 +16,59 @@ export async function GET() {
     .orderBy(desc(competition.createdAt))
 
   return NextResponse.json(
-    competitions.map((item) => ({
-      ...item,
-      image: item.posterUrl ?? undefined,
-      organizerImage: item.logoUrl ?? undefined,
-      views: `${item.views}x`,
-    }))
+    competitions.map((item) => {
+      const payload = item.payload as Record<string, unknown> | null
+
+      return {
+        ...item,
+        guideUrl: item.guideUrl ?? (typeof payload?.guideLink === "string" ? payload.guideLink : undefined),
+        image: item.posterUrl ?? undefined,
+        instagramUrl: item.organizerInstagram ?? (typeof payload?.organizerInstagram === "string" ? payload.organizerInstagram : undefined),
+        organizerImage: item.logoUrl ?? undefined,
+        registrationWaves: item.registrationWaves ?? undefined,
+        tiktokUrl: item.organizerTiktok ?? (typeof payload?.organizerTiktok === "string" ? payload.organizerTiktok : undefined),
+        websiteUrl: item.organizerWebsite ?? (typeof payload?.organizerWebsite === "string" ? payload.organizerWebsite : undefined),
+        views: `${item.views}x`,
+      }
+    })
   )
 }
 
 function extension(file: File) {
-  return file.name.split(".").pop()?.toLowerCase() || file.type.split("/").pop() || "bin"
+  return (
+    file.name.split(".").pop()?.toLowerCase() ||
+    file.type.split("/").pop() ||
+    "bin"
+  )
 }
 
 async function uploadFile(file: File, key: string) {
-  await r2.send(new PutObjectCommand({
-    Bucket: r2Bucket,
-    Key: key,
-    Body: Buffer.from(await file.arrayBuffer()),
-    ContentType: file.type,
-  }))
+  await r2.send(
+    new PutObjectCommand({
+      Bucket: r2Bucket,
+      Key: key,
+      Body: Buffer.from(await file.arrayBuffer()),
+      ContentType: file.type,
+    })
+  )
 
   return `/api/files?key=${encodeURIComponent(key)}`
 }
 
 function slugify(value: string) {
-  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+}
+
+function socialUsername(value: FormDataEntryValue | null) {
+  return String(value || "").trim().replace(/^@+/, "")
+}
+
+function formString(formData: FormData, key: string) {
+  return String(formData.get(key) || "").trim()
 }
 
 export async function POST(request: NextRequest) {
@@ -49,29 +78,70 @@ export async function POST(request: NextRequest) {
     const id = crypto.randomUUID()
     const name = String(formData.get("eventTitle") || "")
     const organizer = String(formData.get("organizerName") || "")
-    const fee = Number(formData.get("registrationFee-1") || 0)
+    const categories = formString(formData, "category").split(", ").filter(Boolean)
     const deadlineValue = String(formData.get("registrationEnd-1") || "")
+    const waveNumbers = Array.from(new Set(Array.from(formData.keys()).map((key) => key.match(/^registrationStart-(\d+)$/)?.[1]).filter((value): value is string => Boolean(value))))
+    const registrationWaves = waveNumbers.map((wave) => ({
+      start: formString(formData, `registrationStart-${wave}`),
+      end: formString(formData, `registrationEnd-${wave}`),
+      fees: Object.fromEntries(categories.map((category) => [category, formString(formData, `registrationFee-${wave}-${category}`)])),
+    }))
+    const feeValues = registrationWaves.flatMap((wave) => Object.values(wave.fees).map(Number))
     const logo = formData.get("organizerLogo")
-    const poster = formData.get("eventPoster")
-    const payload = Object.fromEntries(Array.from(formData.entries()).filter(([, value]) => !(value instanceof File)))
-    const logoUrl = logo instanceof File && logo.size > 0 ? await uploadFile(logo, `competitions/${id}/logo.${extension(logo)}`) : null
-    const posterUrl = poster instanceof File && poster.size > 0 ? await uploadFile(poster, `competitions/${id}/poster.${extension(poster)}`) : null
+    const posters = formData.getAll("eventPoster").filter((file): file is File => file instanceof File && file.size > 0)
+    const payload = {
+      ...Object.fromEntries(
+        Array.from(formData.entries()).filter(
+          ([, value]) => !(value instanceof File)
+        )
+      ),
+      organizerInstagram: socialUsername(formData.get("organizerInstagram")),
+      organizerTiktok: socialUsername(formData.get("organizerTiktok")),
+    }
+    if (posters.length > maxCompetitionPosterFiles || posters.reduce((total, file) => total + file.size, 0) > maxCompetitionPosterTotalSize) {
+      return NextResponse.json(
+        { error: "Poster maksimal 5 file dan total 5MB" },
+        { status: 400 }
+      )
+    }
+
+    const logoUrl =
+      logo instanceof File && logo.size > 0
+        ? await uploadFile(logo, `competitions/${id}/logo.${extension(logo)}`)
+        : null
+    const posterUrls = await Promise.all(
+      posters.slice(0, 5).map((poster, index) => uploadFile(
+        poster,
+        `competitions/${id}/poster-${index + 1}.${extension(poster)}`
+      ))
+    )
+    const posterUrl = posterUrls[0] ?? null
 
     await db.insert(competition).values({
       id,
       name,
       slug: `${slugify(name)}-${id.slice(0, 8)}`,
-      type: String(formData.get("category") || ""),
+      type: categories.join(", "),
       organizer,
       description: String(formData.get("eventCaption") || ""),
       participant: String(formData.get("participant") || ""),
-      fee: fee > 0 ? `Rp ${fee.toLocaleString("id-ID")}` : "Gratis",
+      fee: competitionPriceRange(feeValues),
       location: String(formData.get("activityType") || ""),
-      deadline: deadlineValue ? new Date(deadlineValue).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "",
-      registrationUrl: String(formData.get("registrationLink") || "") || null,
+      deadline: deadlineValue ? formatCompetitionDate(deadlineValue) : "",
+      registrationUrl: formString(formData, "registrationLink") || null,
+      guideUrl: formString(formData, "guideLink") || null,
+      organizerAddress: formString(formData, "organizerAddress") || null,
+      organizerDescription: formString(formData, "organizerDescription") || null,
+      organizerInstagram: socialUsername(formData.get("organizerInstagram")) || null,
+      organizerTiktok: socialUsername(formData.get("organizerTiktok")) || null,
+      organizerWebsite: formString(formData, "organizerWebsite") || null,
+      organizerWhatsapp: formString(formData, "organizerWhatsapp") || null,
+      categories,
+      registrationWaves,
+      posterUrls,
       logoUrl,
       posterUrl,
-      payload,
+      payload: { ...payload, categories, registrationWaves, posterUrls },
       submitterId: session.user.id,
       reviewStatus: "pending",
       reviewedAt: null,
@@ -83,6 +153,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ id })
   } catch {
-    return NextResponse.json({ error: "Failed to submit competition" }, { status: 500 })
+    return NextResponse.json(
+      { error: "Failed to submit competition" },
+      { status: 500 }
+    )
   }
 }
