@@ -1,22 +1,20 @@
 "use client"
 
-import { ArrowDown01Icon, Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons"
+import { BookOpen02Icon, Bookmark02Icon, Calendar02Icon, Call02Icon, Globe02Icon, InstagramIcon, Location01Icon, Location06Icon, MoneyBag02Icon, Share03Icon, TiktokIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
-import { CompetitionCard, type CompetitionCardData } from "@/components/competition-card"
+import { CompetitionCard, Organizer, type CompetitionCardData } from "@/components/competition/card"
+import { DetailStep } from "@/components/competition/submit/detail-step"
+import { OrganizerStep } from "@/components/competition/submit/organizer-step"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Input } from "@/components/ui/input"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+
+import { maxCompetitionPosterFiles, maxCompetitionPosterTotalSize } from "@/lib/competition/upload"
+import { competitionPriceRange, formatCompetitionDate, formatCompetitionPrice } from "@/lib/competition/utils"
+import { imageToWebp, imagesToWebp } from "@/lib/competition/image-webp"
 import {
   Stepper,
   StepperContent,
@@ -29,63 +27,8 @@ import {
   StepperTrigger,
 } from "@/components/ui/stepper"
 
-const inputClass = "h-10 rounded-lg border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-const textareaClass = `${inputClass} min-h-28 py-3`
-const required = <span className="text-destructive">*</span>
-
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: React.ReactNode
-  children: React.ReactNode
-  hint?: string
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label className="text-sm font-medium">{label}</Label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  )
-}
-
-function DropdownField({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={`${inputClass} inline-flex w-full items-center justify-between`}>
-        {value}
-        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-(--anchor-width)">
-        {options.map((option) => (
-          <DropdownMenuItem key={option} onClick={() => onChange(option)}>
-            {option}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function DateField({ name }: { name: string }) {
-  const [date, setDate] = useState<Date>()
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  return (
-    <Popover>
-      <input name={name} value={date?.toISOString() ?? ""} required className="sr-only" tabIndex={-1} onChange={() => {}} />
-      <PopoverTrigger className={`${inputClass} inline-flex w-full items-center text-left`}>
-        {date ? date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "Pilih tanggal"}
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        <Calendar mode="single" selected={date} onSelect={setDate} disabled={{ before: today }} />
-      </PopoverContent>
-    </Popover>
-  )
-}
+const actionClass = "mt-6 flex pt-4"
+const adminWhatsappUrl = `https://wa.me/6285174446002?text=${encodeURIComponent("Halo admin, saya sudah upload lomba dan ingin konfirmasi pengajuan.")}`
 
 function StepHeader() {
   const steps = [
@@ -113,134 +56,6 @@ function StepHeader() {
   )
 }
 
-function OrganizerStep() {
-  return (
-    <section data-step="penyelenggara">
-      <div className="grid gap-5">
-        <Field label={<>Nama Penyelenggara{required}</>}>
-          <Input name="organizerName" placeholder="Masukkan nama penyelenggara" required />
-        </Field>
-        <Field label={<>Alamat{required}</>}>
-          <textarea name="organizerAddress" className={textareaClass} placeholder="Alamat penyelenggara..." required />
-        </Field>
-        <Field label={<>Deskripsi Singkat Penyelenggara{required}</>}>
-          <textarea name="organizerDescription" className="min-h-36 rounded-lg border bg-background px-3 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" placeholder="Deskripsi singkat penyelenggara..." required />
-        </Field>
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label={<>Media Sosial Instagram{required}</>}>
-            <Input name="organizerInstagram" placeholder="@MediaSosial" required />
-          </Field>
-          <Field label="TikTok">
-            <Input name="organizerTiktok" placeholder="@TikTok" />
-          </Field>
-          <Field label="Website">
-            <Input name="organizerWebsite" placeholder="Website" />
-          </Field>
-          <Field label={<>Nomor WhatsApp Narahubung{required}</>}>
-            <Input name="organizerWhatsapp" placeholder="Masukkan nomor whatsapp" required />
-          </Field>
-        </div>
-        <Field label={<>Logo Penyelenggara <span className="text-xs text-muted-foreground">(max. 500KB)</span>{required}</>}>
-          <Input name="organizerLogo" type="file" required />
-        </Field>
-      </div>
-    </section>
-  )
-}
-
-function DetailStep() {
-  const [category, setCategory] = useState("Business Plan")
-  const [participant, setParticipant] = useState("Mahasiswa")
-  const [activityType, setActivityType] = useState("Online")
-  const [waves, setWaves] = useState([1])
-  const addWave = () => setWaves((current) => [...current, (current.at(-1) ?? 0) + 1])
-  const removeWave = (wave: number) => setWaves((current) => current.filter((item) => item !== wave))
-
-  return (
-    <section data-step="detail">
-      <div className="grid gap-5">
-        <Field label={<>Judul Event{required}</>}>
-          <Input name="eventTitle" placeholder="Masukkan judul event" required />
-        </Field>
-        <Field label={<>Keterangan / Caption{required}</>}>
-          <textarea name="eventCaption" className="min-h-40 rounded-lg border bg-background px-3 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" placeholder="Keterangan event..." required />
-        </Field>
-
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Label className="text-sm font-medium">Masa Pendaftaran{required}</Label>
-            <Button size="sm" type="button" onClick={addWave}>
-              <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
-              Tambah Gelombang
-            </Button>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {waves.map((wave, index) => (
-              <div key={wave} className="rounded-xl border bg-background p-3">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide">Gelombang {index + 1} {required}</p>
-                  <Button size="xs" variant="destructive" type="button" disabled={waves.length === 1} onClick={() => removeWave(wave)}>
-                    <HugeiconsIcon icon={Delete02Icon} className="size-3" />
-                    Hapus
-                  </Button>
-                </div>
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <DateField name={`registrationStart-${wave}`} />
-                  <span className="text-xs text-muted-foreground">s/d</span>
-                  <DateField name={`registrationEnd-${wave}`} />
-                </div>
-                <Field label={<>Biaya Pendaftaran{required}</>} hint="Kalau lomba gratis, isi biaya pendaftaran dengan 0.">
-                  <Input name={`registrationFee-${wave}`} placeholder="Masukkan biaya pendaftaran" required />
-                </Field>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-3">
-          <Field label={<>Kategori{required}</>}>
-            <input type="hidden" name="category" value={category} />
-            <DropdownField
-              options={["Business Plan", "Esai", "Karya Tulis Ilmiah", "Desain", "Debat", "Olimpiade"]}
-              value={category}
-              onChange={setCategory}
-            />
-          </Field>
-          <Field label={<>Sasaran Peserta{required}</>}>
-            <input type="hidden" name="participant" value={participant} />
-            <DropdownField
-              options={["Mahasiswa", "SMA", "SMP", "SD", "Umum"]}
-              value={participant}
-              onChange={setParticipant}
-            />
-          </Field>
-          <Field label={<>Teknis Kegiatan {required}</>}>
-            <input type="hidden" name="activityType" value={activityType} />
-            <DropdownField
-              options={["Online", "Offline", "Hybrid"]}
-              value={activityType}
-              onChange={setActivityType}
-            />
-          </Field>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label={<>Link Pendaftaran{required}</>}>
-            <Input name="registrationLink" placeholder="Masukkan link pendaftaran" required />
-          </Field>
-          <Field label={<>Link Panduan{required}</>}>
-            <Input name="guideLink" placeholder="Masukkan link panduan" required />
-          </Field>
-        </div>
-
-        <Field label={<>Upload Poster <span className="text-xs text-muted-foreground">(max. 2MB)</span>{required}</>}>
-          <Input name="eventPoster" type="file" required />
-        </Field>
-      </div>
-    </section>
-  )
-}
-
 const defaultPreviewCompetition: CompetitionCardData = {
   name: "Judul Lomba Baru",
   type: "Business Plan",
@@ -251,9 +66,29 @@ const defaultPreviewCompetition: CompetitionCardData = {
   deadline: "9 Juli 2026",
   likes: 0,
   views: "0x",
+  description: "Keterangan lomba akan tampil di sini.",
+  organizerAddress: "Alamat penyelenggara akan tampil di sini.",
+  organizerDescription: "Deskripsi penyelenggara akan tampil di sini.",
 }
 
 function ReviewStep({ competition }: { competition: CompetitionCardData }) {
+  const contacts = [
+    [InstagramIcon, competition.organizerInstagram ? `https://instagram.com/${competition.organizerInstagram}` : undefined, "Instagram"],
+    [TiktokIcon, competition.organizerTiktok ? `https://www.tiktok.com/@${competition.organizerTiktok}` : undefined, "TikTok"],
+    [Globe02Icon, competition.organizerWebsite, "Website"],
+    [Call02Icon, competition.organizerWhatsapp ? `https://wa.me/${competition.organizerWhatsapp.replace(/^0/, "62")}` : undefined, "WhatsApp"],
+  ] as const
+  const dateLabel = (value: string) => value ? formatCompetitionDate(value) : "-"
+  const waveCount = competition.registrationWaves?.length ?? 0
+  const categoryCount = competition.registrationWaves?.[0] ? Object.keys(competition.registrationWaves[0].fees).length : 0
+  const dateRows = competition.registrationWaves?.map((wave, index) => waveCount === 1 ? `${dateLabel(wave.start)} - ${dateLabel(wave.end)}` : `Gelombang ${index + 1}: ${dateLabel(wave.start)} - ${dateLabel(wave.end)}`) ?? [competition.deadline]
+  const feeRows = competition.registrationWaves?.flatMap((wave, index) => {
+    const entries = Object.entries(wave.fees)
+    if (waveCount === 1) return entries.map(([category, price]) => `${category}: ${formatCompetitionPrice(price)}`)
+    if (categoryCount === 1) return [`Gelombang ${index + 1}: ${formatCompetitionPrice(entries[0]?.[1] ?? "0")}`]
+    return [`Gelombang ${index + 1}`, ...entries.map(([category, price]) => `${category}: ${formatCompetitionPrice(price)}`)]
+  }) ?? [competition.fee]
+
   return (
     <section>
       <h2 className="text-lg font-semibold tracking-tight">Pengecekan Ulang</h2>
@@ -261,9 +96,73 @@ function ReviewStep({ competition }: { competition: CompetitionCardData }) {
         <div className="max-w-xs">
           <CompetitionCard competition={competition} />
         </div>
-        <div className="grid h-fit gap-4 text-sm text-muted-foreground">
-          <p>Pastikan data penyelenggara, detail lomba, masa pendaftaran, biaya, dan kontak sudah benar.</p>
-          <p className="font-medium text-foreground">Klik submit untuk kirim data lomba ke database.</p>
+        <div className="space-y-4">
+          <div className="h-fit space-y-4 rounded-xl border bg-background p-4">
+            <div className="space-y-2">
+              <h3 className="text-xl leading-tight font-semibold">{competition.name}</h3>
+              <Badge variant="secondary">{competition.type}</Badge>
+            </div>
+            <div className="space-y-3 border-t pt-4 text-sm text-muted-foreground">
+              <div className="flex items-start gap-2">
+                <HugeiconsIcon icon={UserGroupIcon} className="mt-0.5 size-4 shrink-0" />
+                <span>{competition.participant}</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <HugeiconsIcon icon={MoneyBag02Icon} className="mt-0.5 size-4 shrink-0" />
+                <div className="grid gap-1">
+                  {feeRows.map((row) => <span key={row}>{row}</span>)}
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <HugeiconsIcon icon={Location01Icon} className="mt-0.5 size-4 shrink-0" />
+                <span>{competition.location}</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <HugeiconsIcon icon={Calendar02Icon} className="mt-0.5 size-4 shrink-0" />
+                <div className="grid gap-1">
+                  {dateRows.map((row) => <span key={row}>{row}</span>)}
+                </div>
+              </div>
+            </div>
+            <div className="border-t pt-4">
+              <Organizer image={competition.organizerImage} organizer={competition.organizer} />
+            </div>
+            <div className="flex gap-2 border-t pt-4">
+              {competition.guideUrl && (
+                <a className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.guideUrl} rel="noreferrer" target="_blank">
+                  <HugeiconsIcon icon={BookOpen02Icon} className="size-4" />
+                  Buku Panduan
+                </a>
+              )}
+              <Button aria-label="Simpan lomba" className="aspect-square h-10 p-0" type="button" variant="outline">
+                <HugeiconsIcon icon={Bookmark02Icon} className="size-4" />
+              </Button>
+              <Button aria-label="Bagikan lomba" className="aspect-square h-10 p-0" type="button" variant="outline">
+                <HugeiconsIcon icon={Share03Icon} className="size-4" />
+              </Button>
+            </div>
+            <p className="text-sm leading-6 text-muted-foreground">{competition.description}</p>
+          </div>
+          <div className="rounded-xl border bg-background p-4 text-center">
+            <div className="mx-auto mb-3 flex size-16 items-center justify-center overflow-hidden rounded-full bg-muted">
+              {competition.organizerImage && <Image src={competition.organizerImage} alt={competition.organizer} width={64} height={64} unoptimized={competition.organizerImage.startsWith("blob:")} className="size-full object-cover" />}
+            </div>
+            <h4 className="font-semibold">{competition.organizer}</h4>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{competition.organizerDescription}</p>
+            <div className="mt-3 flex items-start justify-center gap-2 text-sm text-muted-foreground">
+              <HugeiconsIcon icon={Location06Icon} className="mt-0.5 size-4 shrink-0" />
+              <span>{competition.organizerAddress}</span>
+            </div>
+            {contacts.some(([, href]) => href) && (
+              <div className="mt-4 flex justify-center gap-2">
+                {contacts.map(([icon, href, label]) => href && (
+                  <a key={label} aria-label={label} className="inline-flex size-9 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" href={href} rel="noreferrer" target="_blank">
+                    <HugeiconsIcon icon={icon} className="size-4" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>
@@ -273,10 +172,13 @@ function ReviewStep({ competition }: { competition: CompetitionCardData }) {
 function ConfirmationStep() {
   return (
     <section>
-      <h2 className="text-lg font-semibold tracking-tight">Konfirmasi Admin</h2>
-      <div className="mt-6 rounded-xl border bg-background p-4">
-        <p className="text-sm text-muted-foreground">Data lomba sudah masuk ke admin.</p>
-        <p className="mt-2 text-sm font-medium text-foreground">Status: Pengajuan</p>
+      <div className="rounded-xl border bg-background p-4 text-center">
+        <h2 className="text-lg font-semibold tracking-tight">Konfirmasi Admin</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Data lomba sudah masuk ke admin. Silakan konfirmasi ke admin lewat WhatsApp.</p>
+        <p className="mt-4 text-sm font-medium text-foreground">Status: Pengajuan</p>
+      </div>
+      <div className={`${actionClass} justify-end`}>
+        <Button type="button" className="w-full cursor-pointer" onClick={() => { window.location.href = "/lomba" }}>Selesai</Button>
       </div>
     </section>
   )
@@ -285,7 +187,7 @@ function ConfirmationStep() {
 export default function Page() {
   const formRef = useRef<HTMLFormElement>(null)
   const [step, setStep] = useState("penyelenggara")
-  const [formValues, setFormValues] = useState<Record<string, FormDataEntryValue>>({})
+  const [formValues, setFormValues] = useState<Record<string, FormDataEntryValue | FileList>>({})
   const [previewImage, setPreviewImage] = useState<string>()
   const [organizerPreviewImage, setOrganizerPreviewImage] = useState<string>()
   const [preview, setPreview] = useState(defaultPreviewCompetition)
@@ -314,13 +216,25 @@ export default function Page() {
     const fields = formRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[data-step="${stepName}"] input, [data-step="${stepName}"] textarea`)
     if (!fields) return {}
 
-    return Object.fromEntries(Array.from(fields).filter((field) => field.name).map((field) => [field.name, field instanceof HTMLInputElement && field.type === "file" ? field.files?.[0] ?? "" : field.value]))
+    return Object.fromEntries(Array.from(fields).filter((field) => field.name).map((field) => [field.name, field instanceof HTMLInputElement && field.type === "file" ? field.name === "eventPoster" ? field.files ?? "" : field.files?.[0] ?? "" : field.value]))
   }
 
-  const updatePreview = (values: Record<string, FormDataEntryValue>) => {
-    const fee = Number(values["registrationFee-1"] || 0)
+  const updatePreview = (values: Record<string, FormDataEntryValue | FileList>) => {
+    const fees = Object.entries(values)
+      .filter(([key]) => key.startsWith("registrationFee-"))
+      .map(([, value]) => Number(value))
+      .filter((value) => Number.isFinite(value))
+    const fee = competitionPriceRange(fees)
     const deadline = values["registrationEnd-1"]
-    const poster = values.eventPoster instanceof File ? URL.createObjectURL(values.eventPoster) : undefined
+    const selectedCategoryList = String(values.category || defaultPreviewCompetition.type).split(", ").filter(Boolean)
+    const waveNumbers = Array.from(new Set(Object.keys(values).map((key) => key.match(/^registrationStart-(\d+)$/)?.[1]).filter((value): value is string => Boolean(value))))
+    const registrationWaves = waveNumbers.map((wave) => ({
+      start: String(values[`registrationStart-${wave}`] || ""),
+      end: String(values[`registrationEnd-${wave}`] || ""),
+      fees: Object.fromEntries(selectedCategoryList.map((category) => [category, String(values[`registrationFee-${wave}-${category}`] || "0")])),
+    }))
+    const posterFile = values.eventPoster instanceof FileList ? values.eventPoster[0] : values.eventPoster
+    const poster = posterFile instanceof File ? URL.createObjectURL(posterFile) : undefined
     const organizerLogo = values.organizerLogo instanceof File ? URL.createObjectURL(values.organizerLogo) : undefined
 
     if (previewImage) URL.revokeObjectURL(previewImage)
@@ -335,11 +249,20 @@ export default function Page() {
       organizer: String(values.organizerName || defaultPreviewCompetition.organizer),
       organizerImage: organizerLogo,
       participant: String(values.participant || defaultPreviewCompetition.participant),
-      fee: fee > 0 ? `Rp ${fee.toLocaleString("id-ID")}` : "Gratis",
+      fee,
       location: String(values.activityType || defaultPreviewCompetition.location),
-      deadline: deadline ? new Date(String(deadline)).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : defaultPreviewCompetition.deadline,
+      deadline: deadline ? formatCompetitionDate(String(deadline)) : defaultPreviewCompetition.deadline,
       likes: 0,
       views: "0x",
+      description: String(values.eventCaption || defaultPreviewCompetition.description),
+      guideUrl: String(values.guideLink || "") || undefined,
+      organizerAddress: String(values.organizerAddress || defaultPreviewCompetition.organizerAddress),
+      organizerDescription: String(values.organizerDescription || defaultPreviewCompetition.organizerDescription),
+      organizerInstagram: String(values.organizerInstagram || "").replace(/^@+/, "") || undefined,
+      organizerTiktok: String(values.organizerTiktok || "").replace(/^@+/, "") || undefined,
+      organizerWebsite: String(values.organizerWebsite || "") || undefined,
+      organizerWhatsapp: String(values.organizerWhatsapp || "") || undefined,
+      registrationWaves,
     })
   }
 
@@ -370,14 +293,39 @@ export default function Page() {
     event.preventDefault()
 
     try {
+      const formData = new FormData(event.currentTarget)
+      const logo = formData.get("organizerLogo")
+      const posters = formData.getAll("eventPoster").filter((file): file is File => file instanceof File && file.size > 0)
+
+      if (posters.length > maxCompetitionPosterFiles) {
+        toast.error("Poster maksimal 5 file")
+        return
+      }
+
+      if (logo instanceof File && logo.size > 0) {
+        formData.set("organizerLogo", await imageToWebp(logo))
+      }
+
+      const optimizedPosters = await imagesToWebp(posters)
+      const totalPosterSize = optimizedPosters.reduce((total, file) => total + file.size, 0)
+
+      if (totalPosterSize > maxCompetitionPosterTotalSize) {
+        toast.error("Total poster maksimal 5MB setelah optimasi")
+        return
+      }
+
+      formData.delete("eventPoster")
+      optimizedPosters.forEach((poster) => formData.append("eventPoster", poster))
+
       const response = await fetch("/api/competitions", {
         method: "POST",
-        body: new FormData(event.currentTarget),
+        body: formData,
       })
 
       if (!response.ok) throw new Error("Failed to submit competition")
 
       toast.success("Lomba berhasil dikirim ke database")
+      window.open(adminWhatsappUrl, "_blank")
       setStep("konfirmasi")
     } catch {
       toast.error("Gagal mengirim lomba ke database")
@@ -391,33 +339,29 @@ export default function Page() {
         <form ref={formRef} noValidate className="grid gap-6" onSubmit={submitCompetition}>
           <StepperContent value="penyelenggara" forceMount className={step === "penyelenggara" ? undefined : "hidden"}>
             <OrganizerStep />
-            <div className="mt-6 flex justify-end">
-              <Button type="button" className="cursor-pointer" onClick={() => goToStep("detail", "next")}>Lanjut Detail</Button>
+            <div className={`${actionClass} justify-end`}>
+              <Button type="button" className="w-full cursor-pointer" onClick={() => goToStep("detail", "next")}>Lanjut Detail</Button>
             </div>
           </StepperContent>
 
           <StepperContent value="detail" forceMount className={step === "detail" ? undefined : "hidden"}>
             <DetailStep />
-            <div className="mt-6 flex justify-between gap-2">
-              <Button type="button" variant="outline" className="cursor-pointer" onClick={() => goToStep("penyelenggara", "prev")}>Kembali</Button>
-              <Button type="button" className="cursor-pointer" onClick={() => goToStep("pengecekan", "next")}>Lanjut Pengecekan</Button>
+            <div className={`${actionClass} justify-between gap-2`}>
+              <Button type="button" variant="outline" className="flex-1 cursor-pointer" onClick={() => goToStep("penyelenggara", "prev")}>Kembali</Button>
+              <Button type="button" className="flex-1 cursor-pointer" onClick={() => goToStep("pengecekan", "next")}>Lanjut Pengecekan</Button>
             </div>
           </StepperContent>
 
           <StepperContent value="pengecekan" forceMount className={step === "pengecekan" ? undefined : "hidden"}>
             <ReviewStep competition={preview} />
-            <div className="mt-6 flex justify-between gap-2">
-              <Button type="button" variant="outline" className="cursor-pointer" onClick={() => goToStep("detail", "prev")}>Kembali</Button>
-              <Button type="submit">Submit ke Database</Button>
+            <div className={`${actionClass} justify-between gap-2`}>
+              <Button type="button" variant="outline" className="flex-1 cursor-pointer" onClick={() => goToStep("detail", "prev")}>Kembali</Button>
+              <Button type="submit" className="flex-1">Submit ke Database</Button>
             </div>
           </StepperContent>
 
           <StepperContent value="konfirmasi" forceMount className={step === "konfirmasi" ? undefined : "hidden"}>
             <ConfirmationStep />
-            <div className="mt-6 flex justify-between gap-2">
-              <Button type="button" variant="outline" className="cursor-pointer" onClick={() => goToStep("pengecekan", "prev")}>Kembali</Button>
-              <Button type="button" disabled>Selesai</Button>
-            </div>
           </StepperContent>
         </form>
       </Stepper>

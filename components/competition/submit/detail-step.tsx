@@ -1,0 +1,179 @@
+"use client"
+
+import { ArrowDown01Icon, Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { activityTypes, competitionCategories, participantTypes } from "@/lib/competition/options"
+import { formatCompetitionDate } from "@/lib/competition/utils"
+import { Field, inputClass, required } from "./organizer-step"
+
+function DropdownField({ options, value, onChange }: { options: string[]; value: string; onChange: (value: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={`${inputClass} inline-flex w-full items-center justify-between`}>
+        {value}
+        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-(--anchor-width)">
+        {options.map((option) => (
+          <DropdownMenuItem key={option} onClick={() => onChange(option)}>
+            {option}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function DateField({ name, date, minDate, onChange }: { name: string; date?: Date; minDate?: Date; onChange: (date?: Date) => void }) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const minimumDate = minDate && minDate > today ? minDate : today
+
+  return (
+    <Popover>
+      <input name={name} value={date?.toISOString() ?? ""} required className="sr-only" tabIndex={-1} onChange={() => {}} />
+      <PopoverTrigger className={`${inputClass} inline-flex w-full items-center text-left`}>
+        {date ? formatCompetitionDate(date) : "Pilih tanggal"}
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar mode="single" selected={date} onSelect={onChange} disabled={{ before: minimumDate }} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+export function DetailStep() {
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([competitionCategories[0]])
+  const [categorySearch, setCategorySearch] = useState("")
+  const [participant, setParticipant] = useState("Mahasiswa")
+  const [activityType, setActivityType] = useState("Online & Offline")
+  const [waves, setWaves] = useState([1])
+  const [dates, setDates] = useState<Record<number, { start?: Date; end?: Date }>>({})
+  const filteredCategories = competitionCategories.filter((category) => category.toLowerCase().includes(categorySearch.toLowerCase()))
+  const toggleCategory = (category: string) => setSelectedCategories((current) => current.includes(category) ? current.length > 1 ? current.filter((item) => item !== category) : current : [...current, category])
+  const addWave = () => setWaves((current) => [...current, (current.at(-1) ?? 0) + 1])
+  const removeWave = (wave: number) => {
+    setWaves((current) => current.filter((item) => item !== wave))
+    setDates((current) => {
+      const next = { ...current }
+      delete next[wave]
+      return next
+    })
+  }
+
+  return (
+    <section data-step="detail">
+      <div className="grid gap-5">
+        <Field label={<>Judul Event{required}</>}>
+          <Input name="eventTitle" placeholder="Masukkan judul event" required />
+        </Field>
+        <Field label={<>Keterangan / Caption{required}</>}>
+          <textarea name="eventCaption" className="min-h-40 rounded-lg border bg-background px-3 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" placeholder="Keterangan event..." required />
+        </Field>
+
+        <Field label={<>Kategori Lomba{required}</>} hint="Kalau event punya beberapa lomba, pilih semua kategori yang tersedia. Biaya pendaftaran akan diisi per kategori pada tiap gelombang.">
+          <input type="hidden" name="category" value={selectedCategories.join(", ")} required />
+          <DropdownMenu>
+            <DropdownMenuTrigger className={`${inputClass} inline-flex w-full items-center justify-between`}>
+              <span className="truncate">{selectedCategories.join(", ")}</span>
+              <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 shrink-0 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-(--anchor-width) p-2">
+              <Input className="mb-2 h-9" placeholder="Cari kategori" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+              {filteredCategories.map((category) => (
+                <DropdownMenuCheckboxItem key={category} checked={selectedCategories.includes(category)} onCheckedChange={() => toggleCategory(category)} onSelect={(event) => event.preventDefault()}>
+                  {category}
+                </DropdownMenuCheckboxItem>
+              ))}
+              {filteredCategories.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">Kategori tidak ditemukan</p>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Field>
+
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Label className="text-sm font-medium">Masa Pendaftaran{required}</Label>
+            <Button size="sm" type="button" onClick={addWave}>
+              <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+              Tambah Gelombang
+            </Button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {waves.map((wave, index) => (
+              <div key={wave} className="overflow-hidden rounded-2xl border bg-background shadow-sm">
+                <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-semibold">Gelombang {index + 1} {required}</p>
+                    <p className="text-xs text-muted-foreground">Tanggal dan biaya pendaftaran</p>
+                  </div>
+                  <Button size="xs" variant="destructive" type="button" disabled={waves.length === 1} onClick={() => removeWave(wave)}>
+                    <HugeiconsIcon icon={Delete02Icon} className="size-3" />
+                    Hapus
+                  </Button>
+                </div>
+                <div className="grid gap-4 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label={<>Mulai{required}</>}>
+                      <DateField name={`registrationStart-${wave}`} date={dates[wave]?.start} onChange={(date) => setDates((current) => ({ ...current, [wave]: { start: date, end: current[wave]?.end && date && current[wave].end < date ? undefined : current[wave]?.end } }))} />
+                    </Field>
+                    <Field label={<>Berakhir{required}</>}>
+                      <DateField name={`registrationEnd-${wave}`} date={dates[wave]?.end} minDate={dates[wave]?.start} onChange={(date) => setDates((current) => ({ ...current, [wave]: { ...current[wave], end: date } }))} />
+                    </Field>
+                  </div>
+                  <Field label={<>Biaya Pendaftaran{required}</>} hint="Isi 0 kalau kategori gratis.">
+                    <div className="grid gap-2">
+                      {selectedCategories.map((category) => (
+                        <div key={category} className="grid gap-2 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[1fr_10rem] sm:items-center">
+                          <Label className="text-sm font-medium">{category}</Label>
+                          <Input name={`registrationFee-${wave}-${category}`} inputMode="numeric" placeholder="0" />
+                        </div>
+                      ))}
+                    </div>
+                  </Field>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <Field label={<>Sasaran Peserta{required}</>}>
+            <input type="hidden" name="participant" value={participant} />
+            <DropdownField options={[...participantTypes]} value={participant} onChange={setParticipant} />
+          </Field>
+          <Field label={<>Teknis Kegiatan {required}</>}>
+            <input type="hidden" name="activityType" value={activityType} />
+            <DropdownField options={[...activityTypes]} value={activityType} onChange={setActivityType} />
+          </Field>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <Field label={<>Link Pendaftaran{required}</>}>
+            <Input name="registrationLink" placeholder="Masukkan link pendaftaran" required />
+          </Field>
+          <Field label={<>Link Panduan{required}</>}>
+            <Input name="guideLink" placeholder="Masukkan link panduan" required />
+          </Field>
+        </div>
+
+        <Field label={<>Upload Poster <span className="text-xs text-muted-foreground">(max. 5 file, total 5MB)</span>{required}</>} hint="Poster akan dioptimasi ke WebP sebelum upload. Maksimal 5 file dengan total 5MB setelah optimasi.">
+          <Input name="eventPoster" type="file" accept="image/*" multiple required />
+        </Field>
+      </div>
+    </section>
+  )
+}

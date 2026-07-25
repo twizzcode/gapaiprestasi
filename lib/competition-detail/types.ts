@@ -23,7 +23,7 @@ export type Eligibility = {
   departments?: string[]
   organizations?: string[]
   regions?: string[]
-  participantFormat: "individual" | "team" | "organization"
+  participantFormat: "Mahasiswa" | "Umum" | "SD" | "SMP" | "SMA" | "individual" | "team" | "organization"
   teamSizeMin?: number
   teamSizeMax?: number
   semesterMin?: number
@@ -123,6 +123,7 @@ export type CompetitionYear = {
   timeline: TimelineItem[]
   schemes: CompetitionScheme[]
   documents: CompetitionDocument[]
+  folders?: string[]
   links: ImportantLink[]
   nearestDeadline?: Deadline
   campusInformations?: CampusInformation[]
@@ -135,6 +136,7 @@ export type CompetitionProgram = {
   shortName?: string
   description: string
   logoUrl?: string
+  logoStorageKey?: string
   organizer: Organizer
   level: CompetitionLevel
   category: CompetitionCategory[]
@@ -145,6 +147,7 @@ export type CompetitionProgram = {
   isVerified: boolean
   officialWebsite?: string
   registrationUrl?: string
+  badges?: string[]
   years: CompetitionYear[]
   discussions: DiscussionTopic[]
 }

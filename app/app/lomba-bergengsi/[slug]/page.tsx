@@ -10,7 +10,7 @@ import {
   CompetitionSummaryTab,
   CompetitionTimelineTab,
 } from "@/components/competition-detail/competition-tabs-content"
-import { getCompetitionProgram } from "@/lib/competition-detail/mock-data"
+import { getPrestigiousCompetitionProgram } from "@/lib/prestigious-competition-db"
 
 export default async function Page({
   params,
@@ -20,7 +20,7 @@ export default async function Page({
   searchParams: Promise<{ tab?: string; year?: string }>
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams])
-  const program = getCompetitionProgram(slug)
+  const program = await getPrestigiousCompetitionProgram(slug)
 
   if (!program) notFound()
 
@@ -39,6 +39,7 @@ export default async function Page({
         year={year}
         years={program.availableYears}
         selectedYear={selectedYear}
+        badges={program.badges}
         mobileSidebarAction={
           <CompetitionMobileSheet
             years={program.availableYears}
