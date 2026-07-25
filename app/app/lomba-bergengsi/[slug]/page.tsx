@@ -1,26 +1,51 @@
+import type { ReactNode } from "react"
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-import { CompetitionDetailHeader } from "@/components/competition-detail/competition-detail-header"
-import { CompetitionDetailTabs } from "@/components/competition-detail/competition-detail-tabs"
-import { isCompetitionTab } from "@/lib/competition-detail/tabs"
-import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition-detail/competition-sidebar"
+import { CompetitionDetailHeader } from "@/components/competition/detail/competition-detail-header"
+import { CompetitionDetailTabs } from "@/components/competition/detail/competition-detail-tabs"
+import { isCompetitionTab, type CompetitionTab } from "@/lib/competition/detail/tabs"
+import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition/detail/competition-sidebar"
 import {
   CompetitionDetailTab,
   CompetitionSchemesTab,
   CompetitionSummaryTab,
   CompetitionTimelineTab,
-} from "@/components/competition-detail/competition-tabs-content"
-import { getPrestigiousCompetitionProgram } from "@/lib/prestigious-competition-db"
+} from "@/components/competition/detail/competition-tabs-content"
+import type { CompetitionProgram, CompetitionYear } from "@/lib/competition/detail/types"
+import { getPublishedPrestigiousCompetitionProgram, getPublishedPrestigiousCompetitionSlugs } from "@/lib/prestigious-competition-db"
 
-export default async function Page({
-  params,
-  searchParams,
-}: {
+type PageProps = {
   params: Promise<{ slug: string }>
   searchParams: Promise<{ tab?: string; year?: string }>
-}) {
+}
+
+const tabContent: Record<CompetitionTab, (props: { program: CompetitionProgram; year: CompetitionYear }) => ReactNode> = {
+  summary: ({ program, year }) => <CompetitionSummaryTab program={program} year={year} />,
+  detail: ({ program, year }) => <CompetitionDetailTab program={program} year={year} />,
+  schemes: ({ year }) => <CompetitionSchemesTab year={year} />,
+  timeline: ({ year }) => <CompetitionTimelineTab year={year} />,
+}
+
+export async function generateStaticParams() {
+  return getPublishedPrestigiousCompetitionSlugs()
+}
+
+export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {
+  const { slug } = await params
+  const program = await getPublishedPrestigiousCompetitionProgram(slug)
+
+  if (!program) return {}
+
+  return {
+    title: program.name,
+    description: program.description,
+  }
+}
+
+export default async function Page({ params, searchParams }: PageProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams])
-  const program = await getPrestigiousCompetitionProgram(slug)
+  const program = await getPublishedPrestigiousCompetitionProgram(slug)
 
   if (!program) notFound()
 
@@ -40,30 +65,15 @@ export default async function Page({
         years={program.availableYears}
         selectedYear={selectedYear}
         badges={program.badges}
-        mobileSidebarAction={
-          <CompetitionMobileSheet
-            years={program.availableYears}
-            selectedYear={selectedYear}
-            year={year}
-          />
-        }
+        mobileSidebarAction={<CompetitionMobileSheet years={program.availableYears} selectedYear={selectedYear} year={year} />}
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <main className="min-w-0 space-y-4">
           <CompetitionDetailTabs activeTab={activeTab} />
-          {activeTab === "summary" ? (
-            <CompetitionSummaryTab program={program} year={year} />
-          ) : activeTab === "detail" ? (
-            <CompetitionDetailTab program={program} year={year} />
-          ) : activeTab === "schemes" ? (
-            <CompetitionSchemesTab year={year} />
-          ) : activeTab === "timeline" ? (
-            <CompetitionTimelineTab year={year} />
-          ) : null}
+          {tabContent[activeTab]({ program, year })}
         </main>
         <CompetitionSidebar years={program.availableYears} selectedYear={selectedYear} year={year} />
       </div>
-
     </div>
   )
 }

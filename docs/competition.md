@@ -1,5 +1,7 @@
 # Competition (`/lomba`) notes
 
+Prestigious competition notes live in `docs/prestigious-competition.md`.
+
 Scope:
 - Public app: `app/app/lomba/*` served as `app.domain/lomba/*` by `proxy.ts`.
 - Admin review: `app/admin/lomba/*` served as `admin.domain/lomba/*` by `proxy.ts`.

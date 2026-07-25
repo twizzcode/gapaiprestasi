@@ -32,13 +32,15 @@ import { Separator } from "@/components/ui/separator"
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar"
 import { Textarea } from "@/components/ui/textarea"
 import { Timeline, TimelineConnector, TimelineContent, TimelineDescription, TimelineDot, TimelineHeader, TimelineItem, TimelineTime, TimelineTitle } from "@/components/ui/timeline"
-import type { CompetitionDocument, CompetitionProgram, CompetitionYear, TimelineItem as TimelineItemType } from "@/lib/competition-detail/types"
-import type { CompetitionTab } from "@/lib/competition-detail/tabs"
-import { CompetitionDetailHeader } from "@/components/competition-detail/competition-detail-header"
-import { CompetitionDetailTabs } from "@/components/competition-detail/competition-detail-tabs"
-import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition-detail/competition-sidebar"
-import { CompetitionDetailTab, CompetitionSchemesTab, CompetitionSummaryTab } from "@/components/competition-detail/competition-tabs-content"
-import { fileSizeLabel, formatDateRange } from "@/components/competition-detail/competition-utils"
+import type { CompetitionDocument, CompetitionProgram, CompetitionYear, TimelineItem as TimelineItemType } from "@/lib/competition/detail/types"
+import type { CompetitionTab } from "@/lib/competition/detail/tabs"
+import { CompetitionDetailHeader } from "@/components/competition/detail/competition-detail-header"
+import { CompetitionDetailTabs } from "@/components/competition/detail/competition-detail-tabs"
+import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition/detail/competition-sidebar"
+import { CompetitionDetailTab, CompetitionSchemesTab, CompetitionSummaryTab } from "@/components/competition/detail/competition-tabs-content"
+import { fileSizeLabel, formatDateRange } from "@/components/competition/detail/competition-utils"
+import { prestigiousFileDeletePath, prestigiousFilesPath } from "@/lib/competition/prestigious-files"
+import { storageKeyFromFileUrl } from "@/lib/storage"
 
 function cloneProgram(program: CompetitionProgram) {
   return structuredClone(program)
@@ -95,15 +97,20 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function statusFromDeadline(date?: string) {
-  if (!date) return "Belum ada deadline"
+function parseDate(value?: string) {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined
+}
 
+function statusFromSchedule(deadline?: string, timeline: CompetitionYear["timeline"] = []) {
   const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(date)
-  target.setHours(0, 0, 0, 0)
+  const todayTimestamp = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  const deadlineTimestamp = parseDate(deadline)
+  if (!deadlineTimestamp) return "Belum ada deadline"
+  if (todayTimestamp <= deadlineTimestamp) return "Dibuka"
 
-  return target >= today ? "Dibuka" : "Tutup"
+  const lastTimelineTimestamp = Math.max(...timeline.map((item) => parseDate(item.endDate) ?? parseDate(item.startDate) ?? 0))
+  return lastTimelineTimestamp && todayTimestamp <= lastTimelineTimestamp ? "Berlangsung" : "Selesai"
 }
 
 function DatePickerField({ date, minDate, name, onChange }: { date?: Date; minDate?: Date; name?: string; onChange: (date?: Date) => void }) {
@@ -164,7 +171,7 @@ function SummaryEditor({ program, year }: { program: CompetitionProgram; year: C
           <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Penyelenggara</dt><dd><Input name="organizer" defaultValue={program.organizer.name} /></dd></div>
           <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Informasi Tambahan</dt><dd><Input name="requirement" defaultValue={year.eligibility.summary} /></dd></div>
           <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Deadline</dt><dd><DatePickerField name="deadline" date={deadline} onChange={setDeadline} /></dd></div>
-          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Status</dt><dd><Badge variant="secondary">{statusFromDeadline(deadlineValue)}</Badge></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Status</dt><dd><Badge variant="secondary">{statusFromSchedule(deadlineValue, year.timeline)}</Badge></dd></div>
         </dl>
       </section>
     </div>
@@ -294,12 +301,8 @@ function slugify(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 }
 
-function keyFromFileUrl(url?: string) {
-  if (!url) return undefined
-  const [path, query = ""] = url.split("?")
-  const key = new URLSearchParams(query).get("key")
-
-  return path === "/api/files" && key ? key : undefined
+function deleteStoredFile(key: string) {
+  return fetch(prestigiousFileDeletePath(key), { method: "DELETE" })
 }
 
 type EditableDocument = CompetitionDocument & { folder: string; storageKey?: string; pendingFile?: File }
@@ -352,14 +355,14 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
 
   async function deleteDocument(item: (typeof items)[number]) {
     if ("storageKey" in item && item.storageKey) {
-      await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(String(item.storageKey))}`, { method: "DELETE" })
+      await deleteStoredFile(String(item.storageKey))
     }
     setItems((current) => current.filter((document) => document.id !== item.id))
   }
 
   async function deleteFolder(path: string) {
     const deletedItems = items.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
-    await Promise.all(deletedItems.flatMap((item) => item.storageKey ? [fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(item.storageKey)}`, { method: "DELETE" })] : []))
+    await Promise.allSettled(deletedItems.flatMap((item) => item.storageKey ? [deleteStoredFile(item.storageKey)] : []))
     setFolders((current) => current.filter((folder) => folder !== path && !folder.startsWith(`${path}/`)))
     setItems((current) => current.filter((item) => item.folder !== path && !item.folder.startsWith(`${path}/`)))
   }
@@ -633,7 +636,7 @@ function DocumentsEditSidebar({ year, isSaving, onCancel, action }: { year: Comp
   )
 }
 
-export function AdminPrestigiousEditClient({ initialProgram, initialYear, activeTab }: { initialProgram: CompetitionProgram; initialYear: number; activeTab: CompetitionTab }) {
+export function AdminPrestigiousEditClient({ initialProgram, initialYear, activeTab }: { initialProgram: CompetitionProgram & { isPublished?: boolean }; initialYear: number; activeTab: CompetitionTab }) {
   const router = useRouter()
   const [program, setProgram] = useState(() => cloneProgram(initialProgram))
   const [editing, setEditing] = useState<string | null>(null)
@@ -645,6 +648,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
   const [logoPreview, setLogoPreview] = useState<string | undefined>(initialProgram.logoUrl)
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [heroBadges, setHeroBadges] = useState(() => initialProgram.badges ?? [])
+  const [heroPublished, setHeroPublished] = useState(initialProgram.isPublished ?? true)
   const year = useMemo(() => program.years.find((item) => item.year === initialYear) ?? program.years[0], [program, initialYear])
 
   async function persistYears(years: CompetitionYear[], activeYear: number, availableYears: number[]) {
@@ -700,9 +704,10 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
 
   async function saveHero(formData: FormData) {
     setIsSaving(true)
-    const oldLogoKey = program.logoStorageKey ?? keyFromFileUrl(program.logoUrl)
+    const oldLogoKey = program.logoStorageKey ?? storageKeyFromFileUrl(program.logoUrl) ?? undefined
     const name = String(formData.get("name") ?? program.name)
     const nextSlug = slugify(name) || program.slug
+    const isPublished = formData.get("isPublished") === "true"
     let newLogoKey: string | undefined
     let logoUrl = logoPreview ?? null
 
@@ -713,7 +718,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
         logoFormData.set("id", program.id)
         logoFormData.set("slug", nextSlug)
         logoFormData.set("purpose", "logo")
-        const uploadResponse = await fetch("/api/admin/prestigious-competitions/files", { method: "POST", body: logoFormData })
+        const uploadResponse = await fetch(prestigiousFilesPath, { method: "POST", body: logoFormData })
         const uploaded = await uploadResponse.json() as { key?: string; url?: string }
 
         if (!uploadResponse.ok || !uploaded.key) throw new Error("Failed to upload logo")
@@ -730,6 +735,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
           name,
           slug: nextSlug,
           logoUrl,
+          isPublished,
           payload: {
             description: formData.get("description"),
             officialWebsite: formData.get("officialWebsite"),
@@ -744,7 +750,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       })
 
       if (!response.ok) throw new Error("Failed to save hero")
-      if (oldLogoKey && oldLogoKey !== logoStorageKey) await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(oldLogoKey)}`, { method: "DELETE" })
+      if (oldLogoKey && oldLogoKey !== logoStorageKey) await deleteStoredFile(oldLogoKey)
 
       const badges = formData.getAll("badge").map(String).filter(Boolean)
       setProgram((current) => ({ ...current, name, slug: nextSlug, description: String(formData.get("description") ?? current.description), logoUrl: logoUrl ?? undefined, logoStorageKey, officialWebsite: String(formData.get("officialWebsite") ?? current.officialWebsite), badges }))
@@ -754,9 +760,10 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       setLogoPreview(logoUrl ?? undefined)
       setLogoFile(null)
       setHeroBadges(badges)
+      setHeroPublished(isPublished)
       toast.success("Hero disimpan")
     } catch (error) {
-      if (newLogoKey) await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(newLogoKey)}`, { method: "DELETE" })
+      if (newLogoKey) await deleteStoredFile(newLogoKey)
       toast.error("Gagal menyimpan hero")
       throw error
     } finally {
@@ -778,7 +785,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
         formData.set("slug", program.slug)
         formData.set("year", String(year.year))
         formData.set("folder", item.folder)
-        const response = await fetch("/api/admin/prestigious-competitions/files", { method: "POST", body: formData })
+        const response = await fetch(prestigiousFilesPath, { method: "POST", body: formData })
         const uploaded = await response.json() as { key?: string; url?: string; fileType?: string; fileSize?: number }
 
         if (!response.ok || !uploaded.key) throw new Error("Failed to upload document")
@@ -808,7 +815,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       setProgram((current) => ({ ...current, years }))
       setEditing(null)
     } catch (error) {
-      await Promise.all(uploadedKeys.map((key) => fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(key)}`, { method: "DELETE" })))
+      await Promise.allSettled(uploadedKeys.map((key) => deleteStoredFile(key)))
       toast.error("Gagal menyimpan dokumen")
       throw error
     } finally {
@@ -828,7 +835,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       participant: String(formData.get("participant") ?? year.eligibility.participantFormat),
       requirement: String(formData.get("requirement") ?? year.eligibility.summary),
       deadline: String(formData.get("deadline") ?? year.nearestDeadline?.date ?? ""),
-      status: statusFromDeadline(String(formData.get("deadline") ?? year.nearestDeadline?.date ?? "")),
+      status: statusFromSchedule(String(formData.get("deadline") ?? year.nearestDeadline?.date ?? ""), year.timeline),
     } : {}
 
     const response = await fetch("/api/admin/prestigious-competitions", {
@@ -928,6 +935,13 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
                   <Field label="Nama Program"><Input name="name" value={heroName} onChange={(event) => setHeroName(event.target.value)} /></Field>
                   <Field label="Deskripsi"><Textarea name="description" defaultValue={program.description} /></Field>
                   <Field label="Link Web Asli"><Input name="officialWebsite" value={heroWebsite} onChange={(event) => setHeroWebsite(event.target.value)} type="url" /></Field>
+                  <Field label="Status Publikasi">
+                    <div className="flex gap-2">
+                      <input type="hidden" name="isPublished" value={heroPublished ? "true" : "false"} />
+                      <Button type="button" variant={heroPublished ? "default" : "outline"} onClick={() => setHeroPublished(true)}>Publish</Button>
+                      <Button type="button" variant={heroPublished ? "outline" : "default"} onClick={() => setHeroPublished(false)}>Draft</Button>
+                    </div>
+                  </Field>
                   <p className="text-sm text-muted-foreground">Slug draft otomatis dibuat dari judul saat pertama kali disimpan.</p>
                 </div>
               </form>
