@@ -11,6 +11,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -22,16 +23,19 @@ const items = [
     title: "Dashboard",
     url: "/",
     icon: Home01Icon,
+    description: "Ringkasan admin",
   },
   {
     title: "Lomba",
     url: "/lomba",
     icon: Award01Icon,
+    description: "Review submission",
   },
   {
     title: "Lomba Bergengsi",
     url: "/lomba-bergengsi",
     icon: FavouriteIcon,
+    description: "Kelola unggulan",
   },
 ]
 
@@ -39,19 +43,35 @@ export function AdminSidebar() {
   const pathname = usePathname()
 
   return (
-    <Sidebar className="border-r">
+    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-r">
+      <SidebarHeader className="p-0 md:hidden">
+        <div className="flex min-h-(--header-height) items-center border-b px-4 py-2">
+          <div className="grid leading-tight">
+            <span className="font-semibold">Gerbang Prestasi</span>
+            <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
+          </div>
+        </div>
+      </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Admin Panel</SidebarGroupLabel>
+        <SidebarGroup className="px-2 py-3">
+          <SidebarGroupLabel className="mb-2 px-2 text-sm font-normal text-muted-foreground">Admin Panel</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-1.5">
               {items.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton isActive={pathname === item.url}>
-                    <Link href={item.url} className="flex items-center gap-2">
+                  <SidebarMenuButton
+                    tooltip={item.title}
+                    isActive={pathname === item.url || pathname.startsWith(`${item.url}/`)}
+                    className="h-11 gap-2.5 rounded-lg px-2 py-1.5 data-active:bg-sidebar-accent"
+                    render={<Link href={item.url} />}
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground [&_svg]:size-4">
                       <HugeiconsIcon icon={item.icon} />
-                      <span>{item.title}</span>
-                    </Link>
+                    </span>
+                    <span className="grid min-w-0 flex-1 leading-tight">
+                      <span className="truncate font-semibold">{item.title}</span>
+                      <span className="truncate text-xs font-normal text-muted-foreground">{item.description}</span>
+                    </span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

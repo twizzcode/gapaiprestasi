@@ -1,15 +1,24 @@
 import { DeleteObjectCommand } from "@aws-sdk/client-s3"
-import { Edit02Icon } from "@hugeicons/core-free-icons"
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { redirect } from "next/navigation"
+import Link from "next/link"
 import { db } from "@/db"
 import { competition } from "@/db/schema"
 import { r2, r2Bucket } from "@/lib/r2"
-import { desc, eq } from "drizzle-orm"
+import { count, desc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { ApproveCompetitionButton, DeleteCompetitionButton } from "./delete-competition-button"
+import { buttonVariants } from "@/components/ui/button"
+import { CompetitionReviewDialog } from "@/components/competition/review-dialog"
+import { Dialog, DialogTrigger } from "@/components/ui/dialog"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+} from "@/components/ui/pagination"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { pageNumbers } from "@/lib/competition/utils"
+import { ApproveCompetitionButton, DeleteCompetitionButton, UnpublishCompetitionButton } from "./delete-competition-button"
 import {
   Table,
   TableBody,
@@ -19,10 +28,16 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-async function editCompetition(formData: FormData) {
-  "use server"
-
-  redirect(`/lomba/${String(formData.get("id"))}/edit`)
+const pageSize = 15
+const statusTabs = [
+  ["all", "Semua"],
+  ["pending", "Belum publish"],
+  ["approved", "Sudah publish"],
+] as const
+function revalidateCompetitionPages() {
+  revalidatePath("/lomba")
+  revalidatePath("/app/lomba")
+  revalidatePath("/admin/lomba")
 }
 
 function storageKey(value: string | null) {
@@ -35,12 +50,13 @@ async function deleteCompetition(formData: FormData) {
 
   const id = String(formData.get("id"))
   const [item] = await db.select().from(competition).where(eq(competition.id, id))
-  const keys = [storageKey(item?.logoUrl ?? null), storageKey(item?.posterUrl ?? null)].filter((key): key is string => Boolean(key))
+  const urls = [item?.logoUrl, item?.posterUrl, ...(item?.posterUrls ?? [])]
+  const keys = Array.from(new Set(urls.map((url) => storageKey(url ?? null)).filter((key): key is string => Boolean(key))))
 
-  await Promise.all(keys.map((Key) => r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key }))))
+  await Promise.allSettled(keys.map((Key) => r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key }))))
 
   await db.delete(competition).where(eq(competition.id, id))
-  revalidatePath("/lomba")
+  revalidateCompetitionPages()
 }
 
 async function approveCompetition(formData: FormData) {
@@ -48,7 +64,7 @@ async function approveCompetition(formData: FormData) {
 
   const id = String(formData.get("id"))
   await db.update(competition).set({ reviewStatus: "approved", reviewedAt: new Date(), updatedAt: new Date() }).where(eq(competition.id, id))
-  revalidatePath("/lomba")
+  revalidateCompetitionPages()
 }
 
 async function unpublishCompetition(formData: FormData) {
@@ -56,21 +72,85 @@ async function unpublishCompetition(formData: FormData) {
 
   const id = String(formData.get("id"))
   await db.update(competition).set({ reviewStatus: "pending", reviewedAt: null, updatedAt: new Date() }).where(eq(competition.id, id))
-  revalidatePath("/lomba")
+  revalidateCompetitionPages()
 }
 
-export default async function AdminCompetitionsPage() {
-  const competitions = await db.select().from(competition).orderBy(desc(competition.createdAt))
+type Competition = typeof competition.$inferSelect
+
+function AdminCompetitionRow({ comp }: { comp: Competition }) {
+  const approveFormId = `approve-${comp.id}`
+  const unpublishFormId = `unpublish-${comp.id}`
+  const deleteFormId = `delete-${comp.id}`
+
+  return (
+    <TableRow>
+      <Dialog>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer font-medium hover:underline" />}>{comp.name}</DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.type}</DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.organizer}</DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.deadline}</DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>
+          <Badge variant={comp.reviewStatus === "approved" ? "default" : "secondary"}>{comp.reviewStatus}</Badge>
+        </DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.views}</DialogTrigger>
+        <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.likes}</DialogTrigger>
+        <CompetitionReviewDialog competition={comp} />
+      </Dialog>
+      <TableCell className="text-right">
+        <div className="flex justify-end gap-2">
+          {comp.reviewStatus === "approved" ? (
+            <form action={unpublishCompetition} id={unpublishFormId}>
+              <input type="hidden" name="id" value={comp.id} />
+              <UnpublishCompetitionButton formId={unpublishFormId} />
+            </form>
+          ) : (
+            <form action={approveCompetition} id={approveFormId}>
+              <input type="hidden" name="id" value={comp.id} />
+              <ApproveCompetitionButton formId={approveFormId} />
+            </form>
+          )}
+          <form action={deleteCompetition} id={deleteFormId}>
+            <input type="hidden" name="id" value={comp.id} />
+            <DeleteCompetitionButton formId={deleteFormId} />
+          </form>
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+export default async function AdminCompetitionsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
+  const { page: pageParam, status: statusParam } = await searchParams
+  const status = statusParam === "approved" || statusParam === "pending" ? statusParam : "all"
+  const page = Math.max(1, Number(pageParam) || 1)
+  const where = status === "all" ? undefined : eq(competition.reviewStatus, status)
+  const [{ total }] = where
+    ? await db.select({ total: count() }).from(competition).where(where)
+    : await db.select({ total: count() }).from(competition)
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const competitions = where
+    ? await db.select().from(competition).where(where).orderBy(desc(competition.createdAt)).limit(pageSize).offset((currentPage - 1) * pageSize)
+    : await db.select().from(competition).orderBy(desc(competition.createdAt)).limit(pageSize).offset((currentPage - 1) * pageSize)
+  const visiblePages = pageNumbers(currentPage, totalPages)
+  const pageHref = (pageNumber: number) => `/admin/lomba?page=${pageNumber}${status === "all" ? "" : `&status=${status}`}`
 
   return (
     <div className="flex flex-1 flex-col gap-8 px-4 py-12 md:px-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Review Lomba</h1>
           <p className="mt-2 text-muted-foreground">
             Review submission lomba dari user
           </p>
         </div>
+        <ToggleGroup multiple={false} size="sm" spacing={0} value={[status]} variant="outline">
+          {statusTabs.map(([value, label]) => (
+            <ToggleGroupItem key={value} nativeButton={false} render={<Link href={`/admin/lomba?page=1${value === "all" ? "" : `&status=${value}`}`} />} value={value}>
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
       <div className="rounded-lg border bg-card">
@@ -95,51 +175,34 @@ export default async function AdminCompetitionsPage() {
                 </TableCell>
               </TableRow>
             )}
-            {competitions.map((comp) => (
-              <TableRow key={comp.id}>
-                <TableCell className="font-medium">{comp.name}</TableCell>
-                <TableCell>{comp.type}</TableCell>
-                <TableCell>{comp.organizer}</TableCell>
-                <TableCell>{comp.deadline}</TableCell>
-                <TableCell>
-                  <Badge variant={comp.reviewStatus === "approved" ? "default" : "secondary"}>
-                    {comp.reviewStatus}
-                  </Badge>
-                </TableCell>
-                <TableCell>{comp.views}</TableCell>
-                <TableCell>{comp.likes}</TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <form action={editCompetition}>
-                      <input type="hidden" name="id" value={comp.id} />
-                      <Button size="icon-xs" variant="outline" type="submit" aria-label="Edit lomba">
-                        <HugeiconsIcon icon={Edit02Icon} className="size-3.5" />
-                      </Button>
-                    </form>
-                    {comp.reviewStatus === "approved" ? (
-                      <form action={unpublishCompetition}>
-                        <input type="hidden" name="id" value={comp.id} />
-                        <Button size="xs" variant="outline" type="submit">
-                          Unpublish
-                        </Button>
-                      </form>
-                    ) : (
-                      <form action={approveCompetition}>
-                        <input type="hidden" name="id" value={comp.id} />
-                        <ApproveCompetitionButton />
-                      </form>
-                    )}
-                    <form action={deleteCompetition}>
-                      <input type="hidden" name="id" value={comp.id} />
-                      <DeleteCompetitionButton />
-                    </form>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+            {competitions.map((comp) => <AdminCompetitionRow comp={comp} key={comp.id} />)}
           </TableBody>
         </Table>
       </div>
+
+      <Pagination>
+        <PaginationContent>
+          <PaginationItem>
+            <Link className={buttonVariants({ variant: "ghost", size: "default", className: "pl-1.5!" })} href={pageHref(Math.max(1, currentPage - 1))}>
+              <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} data-icon="inline-start" />
+              <span className="hidden sm:block">Sebelumnya</span>
+            </Link>
+          </PaginationItem>
+          {visiblePages.map((pageNumber) => (
+            <PaginationItem key={pageNumber}>
+              <Link aria-current={pageNumber === currentPage ? "page" : undefined} className={buttonVariants({ variant: pageNumber === currentPage ? "outline" : "ghost", size: "icon" })} href={pageHref(pageNumber)}>
+                {pageNumber}
+              </Link>
+            </PaginationItem>
+          ))}
+          <PaginationItem>
+            <Link className={buttonVariants({ variant: "ghost", size: "default", className: "pr-1.5!" })} href={pageHref(Math.min(totalPages, currentPage + 1))}>
+              <span className="hidden sm:block">Berikutnya</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} data-icon="inline-end" />
+            </Link>
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
     </div>
   )
 }

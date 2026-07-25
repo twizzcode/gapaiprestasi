@@ -1,0 +1,1030 @@
+"use client"
+
+import { ArrowDown01Icon, ArrowRight01Icon, Delete02Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PencilEdit02Icon, PlusSignIcon, PptIcon, Upload01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useRouter } from "next/navigation"
+import { useMemo, useState } from "react"
+import { toast } from "sonner"
+
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
+import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar"
+import { Textarea } from "@/components/ui/textarea"
+import { Timeline, TimelineConnector, TimelineContent, TimelineDescription, TimelineDot, TimelineHeader, TimelineItem, TimelineTime, TimelineTitle } from "@/components/ui/timeline"
+import type { CompetitionDocument, CompetitionProgram, CompetitionYear, TimelineItem as TimelineItemType } from "@/lib/competition-detail/types"
+import type { CompetitionTab } from "@/lib/competition-detail/tabs"
+import { CompetitionDetailHeader } from "@/components/competition-detail/competition-detail-header"
+import { CompetitionDetailTabs } from "@/components/competition-detail/competition-detail-tabs"
+import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition-detail/competition-sidebar"
+import { CompetitionDetailTab, CompetitionSchemesTab, CompetitionSummaryTab } from "@/components/competition-detail/competition-tabs-content"
+import { fileSizeLabel, formatDateRange } from "@/components/competition-detail/competition-utils"
+
+function cloneProgram(program: CompetitionProgram) {
+  return structuredClone(program)
+}
+
+const yearOptions = Array.from({ length: 11 }, (_, index) => 2020 + index)
+
+function sortNumbers(values: number[]) {
+  return [...values].sort((a, b) => a - b)
+}
+
+function randomId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+function cloneYear(year: CompetitionYear, value: number): CompetitionYear {
+  return {
+    ...structuredClone(year),
+    year: value,
+    documents: [],
+    folders: [],
+  }
+}
+
+function EditShell({ title, editing, formId, isSaving, onEdit, onCancel, children }: { title: string; editing: boolean; formId?: string; isSaving?: boolean; onEdit: () => void; onCancel: () => void; children: React.ReactNode }) {
+  if (!editing) {
+    return (
+      <div className="space-y-3">
+        <div className="flex justify-end">
+          <Button size="sm" variant="outline" onClick={onEdit}>Edit {title}</Button>
+        </div>
+        {children}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={onCancel}>Batal</Button>
+        <Button size="sm" type="submit" form={formId} disabled={isSaving}>{isSaving ? "Menyimpan..." : "Simpan"}</Button>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2">
+      <Label>{label}</Label>
+      {children}
+    </div>
+  )
+}
+
+function statusFromDeadline(date?: string) {
+  if (!date) return "Belum ada deadline"
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(date)
+  target.setHours(0, 0, 0, 0)
+
+  return target >= today ? "Dibuka" : "Tutup"
+}
+
+function DatePickerField({ date, minDate, name, onChange }: { date?: Date; minDate?: Date; name?: string; onChange: (date?: Date) => void }) {
+  return (
+    <Popover>
+      {name && <input type="hidden" name={name} value={date?.toISOString() ?? ""} />}
+      <PopoverTrigger className="inline-flex h-8 w-full items-center rounded-lg border border-input bg-transparent px-2.5 py-1 text-left text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+        {date ? new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date) : "Pilih tanggal"}
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar mode="single" selected={date} onSelect={onChange} disabled={minDate ? { before: minDate } : undefined} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function participantLabel(value: string) {
+  if (value === "individual") return "Mahasiswa"
+  if (value === "team" || value === "organization") return "Umum"
+  return value
+}
+
+function ParticipantDropdown({ value, name }: { value: string; name?: string }) {
+  const [participant, setParticipant] = useState(participantLabel(value))
+  const options = ["Mahasiswa", "Umum", "SD", "SMP", "SMA"]
+
+  return (
+    <DropdownMenu>
+      {name && <input type="hidden" name={name} value={participant} />}
+      <DropdownMenuTrigger className="inline-flex h-8 w-full items-center justify-between rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+        {participant}
+        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-(--anchor-width)">
+        {options.map((option) => (
+          <DropdownMenuItem key={option} onClick={() => setParticipant(option)}>
+            {option}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function SummaryEditor({ program, year }: { program: CompetitionProgram; year: CompetitionYear }) {
+  const [deadline, setDeadline] = useState<Date | undefined>(year.nearestDeadline?.date ? new Date(year.nearestDeadline.date) : undefined)
+  const deadlineValue = deadline?.toISOString()
+
+  return (
+    <div className="rounded-xl border bg-card px-4 md:px-5">
+      <section className="border-b py-5 last:border-b-0">
+        <h2 className="text-lg font-semibold tracking-tight">Tentang Program</h2>
+        <Textarea name="summary" defaultValue={year.summary} aria-label="Informasi Tentang Program" className="mt-4" />
+        <Separator className="my-4" />
+        <dl className="grid gap-3 text-sm leading-6 text-muted-foreground">
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Kategori</dt><dd><Input name="category" defaultValue={program.category.join(", ")} /></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Peserta</dt><dd><ParticipantDropdown name="participant" value={year.eligibility.participantFormat} /></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Penyelenggara</dt><dd><Input name="organizer" defaultValue={program.organizer.name} /></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Informasi Tambahan</dt><dd><Input name="requirement" defaultValue={year.eligibility.summary} /></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Deadline</dt><dd><DatePickerField name="deadline" date={deadline} onChange={setDeadline} /></dd></div>
+          <div className="grid gap-1 sm:grid-cols-[11rem_1fr]"><dt className="font-medium text-foreground">Status</dt><dd><Badge variant="secondary">{statusFromDeadline(deadlineValue)}</Badge></dd></div>
+        </dl>
+      </section>
+    </div>
+  )
+}
+
+function detailFieldsFromDescription(description?: string) {
+  try {
+    const parsed = JSON.parse(description ?? "") as Array<{ title?: string; content?: string }>
+    return Array.isArray(parsed) ? parsed.map((field, index) => ({ id: `detail-${index}`, title: field.title ?? "", content: field.content ?? "" })) : []
+  } catch {
+    return []
+  }
+}
+
+function DetailEditor({ year }: { year: CompetitionYear }) {
+  const [fields, setFields] = useState(() => detailFieldsFromDescription(year.description))
+
+  return (
+    <div className="grid gap-4">
+      {fields.map((field, index) => (
+        <div key={field.id} className="grid gap-3 rounded-lg border p-3">
+          <Field label="Judul">
+            <Input name="detailTitle" defaultValue={field.title} />
+          </Field>
+          <Field label="Isi">
+            <Textarea name="detailContent" defaultValue={field.content} className="min-h-24" />
+          </Field>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setFields((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+            Hapus Field
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" className="w-fit" onClick={() => setFields((current) => [...current, { id: randomId(), title: "", content: "" }])}>
+        <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+        Tambah Field
+      </Button>
+    </div>
+  )
+}
+
+function SchemesEditor({ year }: { year: CompetitionYear }) {
+  const [fields, setFields] = useState(() =>
+    year.schemes.map((scheme) => ({ id: scheme.id, title: scheme.shortName, subtitle: scheme.name, content: scheme.description }))
+  )
+
+  return (
+    <div className="grid gap-4">
+      {fields.map((field, index) => (
+        <div key={field.id} className="grid gap-3 rounded-lg border p-3">
+          <Field label="Judul">
+            <Input name="schemeTitle" defaultValue={field.title} />
+          </Field>
+          <Field label="Subtitle">
+            <Input name="schemeSubtitle" defaultValue={field.subtitle} />
+          </Field>
+          <Field label="Isi">
+            <Textarea name="schemeContent" defaultValue={field.content} className="min-h-24" />
+          </Field>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setFields((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+            Hapus Field
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" className="w-fit" onClick={() => setFields((current) => [...current, { id: randomId(), title: "", subtitle: "", content: "" }])}>
+        <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+        Tambah Field
+      </Button>
+    </div>
+  )
+}
+
+function toDate(value?: string) {
+  return value ? new Date(value) : undefined
+}
+
+function TimelineEditor({ items }: { items: TimelineItemType[] }) {
+  const [timeline, setTimeline] = useState(() => items.map((item) => ({ ...item, start: toDate(item.startDate), end: toDate(item.endDate) })))
+
+  function updateDate(index: number, key: "start" | "end", date?: Date) {
+    setTimeline((current) => current.map((item, itemIndex) => {
+      if (itemIndex !== index) return item
+
+      const next = { ...item, [key]: date }
+      if (key === "start" && next.end && date && next.end < date) next.end = date
+      if (key === "end" && next.start && date && date < next.start) next.start = date
+      return next
+    }))
+  }
+
+  return (
+    <div className="grid gap-3">
+      {timeline.map((item, index) => {
+        const previousEnd = index > 0 ? timeline[index - 1]?.end ?? timeline[index - 1]?.start : undefined
+
+        return (
+          <div key={item.id} className="grid gap-3 rounded-lg border p-3">
+            <Field label="Judul"><Input name="timelineTitle" defaultValue={item.title} /></Field>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Tanggal Mulai"><DatePickerField name="timelineStart" date={item.start} minDate={previousEnd} onChange={(date) => updateDate(index, "start", date)} /></Field>
+              <Field label="Tanggal Selesai"><DatePickerField name="timelineEnd" date={item.end} minDate={item.start ?? previousEnd} onChange={(date) => updateDate(index, "end", date)} /></Field>
+            </div>
+            <Field label="Deskripsi"><Textarea name="timelineDescription" defaultValue={item.description} /></Field>
+          </div>
+        )
+      })}
+      <Button type="button" variant="outline" className="w-fit" onClick={() => setTimeline((current) => [...current, { id: randomId(), title: "", description: "", status: "upcoming", start: current.at(-1)?.end ?? current.at(-1)?.start, end: undefined }])}>
+        <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+        Tambah Timeline
+      </Button>
+    </div>
+  )
+}
+
+function documentIcon(fileType?: string) {
+  const type = fileType?.toLowerCase() ?? ""
+
+  if (type.includes("pdf")) return PdfIcon
+  if (type.includes("ppt") || type.includes("presentation")) return PptIcon
+  if (type.includes("doc") || type.includes("word")) return DocIcon
+  if (["image", "jpg", "jpeg", "png", "webp", "gif", "svg"].some((format) => type.includes(format))) return FileImageIcon
+
+  return File01Icon
+}
+
+function slugify(value: string) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+}
+
+function keyFromFileUrl(url?: string) {
+  if (!url) return undefined
+  const [path, query = ""] = url.split("?")
+  const key = new URLSearchParams(query).get("key")
+
+  return path === "/api/files" && key ? key : undefined
+}
+
+type EditableDocument = CompetitionDocument & { folder: string; storageKey?: string; pendingFile?: File }
+
+function UploadDocumentDialog({ folder, title, trigger, onFiles }: { folder: string; title: string; trigger: React.ReactElement; onFiles: (folder: string, files: FileList | File[]) => void }) {
+  const [open, setOpen] = useState(false)
+
+  function add(files: FileList | File[]) {
+    onFiles(folder, files)
+    setOpen(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={trigger} />
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>Upload file atau drop ke area ini. File masuk storage setelah Simpan.</DialogDescription>
+        </DialogHeader>
+        <label className="grid cursor-pointer place-items-center rounded-xl border border-dashed bg-muted/30 p-8 text-center hover:bg-muted" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); add(event.dataTransfer.files) }}>
+          <HugeiconsIcon icon={Upload01Icon} className="mb-2 size-6 text-muted-foreground" />
+          <span className="text-sm font-medium">Drop file atau klik upload</span>
+          <input type="file" multiple className="sr-only" onChange={(event) => event.target.files && add(event.target.files)} />
+        </label>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function DocumentsEditor({ documents, folders: initialFolders, year, action }: { documents: CompetitionDocument[]; folders?: string[]; year: number; action: (folders: string[], items: EditableDocument[]) => void | Promise<void> }) {
+  const [folders, setFolders] = useState(() => initialFolders?.length ? initialFolders : Array.from(new Set(documents.map((document) => document.folder).filter(Boolean) as string[])))
+  const [items, setItems] = useState<EditableDocument[]>(() => documents.map((document) => ({ ...document, folder: document.folder ?? "", pendingFile: undefined })))
+  const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null)
+  const [editingFolder, setEditingFolder] = useState<string | null>(null)
+
+  function addFolder(parent?: string) {
+    const base = `Folder ${folders.length + 1}`
+    const folder = parent ? `${parent}/${base}` : base
+    setFolders((current) => [...current, folder])
+  }
+
+  function renameFolder(oldPath: string, name: string) {
+    const parent = oldPath.split("/").slice(0, -1).join("/")
+    const nextPath = parent ? `${parent}/${name}` : name
+
+    setFolders((current) => current.map((folder) => folder === oldPath || folder.startsWith(`${oldPath}/`) ? folder.replace(oldPath, nextPath) : folder))
+    setItems((current) => current.map((item) => item.folder === oldPath || item.folder.startsWith(`${oldPath}/`) ? { ...item, folder: item.folder.replace(oldPath, nextPath), sourceName: item.sourceName === oldPath ? nextPath : item.sourceName } : item))
+  }
+
+  async function deleteDocument(item: (typeof items)[number]) {
+    if ("storageKey" in item && item.storageKey) {
+      await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(String(item.storageKey))}`, { method: "DELETE" })
+    }
+    setItems((current) => current.filter((document) => document.id !== item.id))
+  }
+
+  async function deleteFolder(path: string) {
+    const deletedItems = items.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
+    await Promise.all(deletedItems.flatMap((item) => item.storageKey ? [fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(item.storageKey)}`, { method: "DELETE" })] : []))
+    setFolders((current) => current.filter((folder) => folder !== path && !folder.startsWith(`${path}/`)))
+    setItems((current) => current.filter((item) => item.folder !== path && !item.folder.startsWith(`${path}/`)))
+  }
+
+  function addFiles(folder: string, files: FileList | File[]) {
+    const nextItems = Array.from(files).map((file) => {
+      const name = file.name.replace(/\.[^/.]+$/, "")
+
+      return {
+        id: randomId(),
+        name,
+        category: "other" as const,
+        year,
+        fileType: file.name.split(".").pop()?.toUpperCase() ?? "FILE",
+        fileSize: file.size,
+        url: "#",
+        storageKey: "",
+        sourceName: folder,
+        isOfficial: true,
+        isVerified: true,
+        folder,
+        pendingFile: file,
+      } satisfies EditableDocument
+    })
+
+    if (folder) setFolders((current) => current.includes(folder) ? current : [...current, folder])
+    setItems((current) => [...current, ...nextItems])
+  }
+
+  const rootItems = items.filter((item) => !item.folder)
+
+  return (
+    <form id="documents-form" className="grid gap-3" action={() => action(folders, items)}>
+      <input type="hidden" name="section" value="Dokumen" />
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => addFolder()}>
+          <HugeiconsIcon icon={FolderIcon} className="size-4" />
+          Buat Folder
+        </Button>
+        <UploadDocumentDialog folder="" title="Tambah dokumen" trigger={<Button type="button" variant="outline"><HugeiconsIcon icon={PlusSignIcon} className="size-4" />Upload File</Button>} onFiles={addFiles} />
+      </div>
+      {folders.filter((folder) => !folder.includes("/")).map((folder) => {
+        const folderItems = items.filter((item) => item.folder === folder)
+        const childFolders = folders.filter((item) => item.startsWith(`${folder}/`) && !item.slice(folder.length + 1).includes("/"))
+
+        return (
+          <details key={folder} className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                <HugeiconsIcon icon={FolderIcon} strokeWidth={2} className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                {editingFolder === folder ? <Input defaultValue={folder} onClick={(event) => event.stopPropagation()} onBlur={(event) => renameFolder(folder, event.target.value)} /> : folder}
+              </span>
+              <Button type="button" size="icon-sm" variant="outline" onClick={(event) => { event.stopPropagation(); setEditingFolder(editingFolder === folder ? null : folder) }} aria-label="Edit folder">
+                <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
+              </Button>
+              <Button type="button" size="icon-sm" variant="outline" onClick={(event) => { event.stopPropagation(); addFolder(folder) }} aria-label="Tambah folder">
+                <HugeiconsIcon icon={FolderIcon} className="size-4" />
+              </Button>
+              <Dialog>
+                <DialogTrigger render={<Button size="icon-sm" variant="destructive" onClick={(event) => event.stopPropagation()} aria-label="Hapus folder" />}><HugeiconsIcon icon={Delete02Icon} className="size-4" /></DialogTrigger>
+                <DialogContent className="max-w-xs">
+                  <DialogHeader>
+                    <DialogTitle>Hapus folder {folder}?</DialogTitle>
+                    <DialogDescription>Folder, subfolder, dan semua dokumen di dalamnya akan dihapus.</DialogDescription>
+                  </DialogHeader>
+            <DialogFooter className="shrink-0">
+              <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+
+                    <DialogClose render={<Button type="button" variant="destructive" onClick={() => deleteFolder(folder)} />}>Hapus</DialogClose>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              <UploadDocumentDialog folder={folder} title={`Tambah dokumen ke ${folder}`} trigger={<Button type="button" size="icon-sm" variant="outline" onClick={(event) => event.stopPropagation()} aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onFiles={addFiles} />
+              <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="mt-1 grid gap-1 pl-4">
+              {childFolders.map((childFolder) => (
+                <div key={childFolder} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <HugeiconsIcon icon={FolderIcon} strokeWidth={2} className="size-5" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    {editingFolder === childFolder ? <Input defaultValue={childFolder.split("/").at(-1)} onBlur={(event) => renameFolder(childFolder, event.target.value)} /> : childFolder.split("/").at(-1)}
+                  </span>
+                  <Button type="button" size="icon-sm" variant="outline" onClick={() => setEditingFolder(editingFolder === childFolder ? null : childFolder)} aria-label="Edit folder">
+                    <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
+                  </Button>
+                  <Dialog>
+                    <DialogTrigger render={<Button size="icon-sm" variant="destructive" aria-label="Hapus folder" />}><HugeiconsIcon icon={Delete02Icon} className="size-4" /></DialogTrigger>
+                    <DialogContent className="max-w-xs">
+                      <DialogHeader>
+                        <DialogTitle>Hapus folder {childFolder.split("/").at(-1)}?</DialogTitle>
+                        <DialogDescription>Folder dan semua dokumen di dalamnya akan dihapus.</DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+                        <DialogClose render={<Button type="button" variant="destructive" onClick={() => deleteFolder(childFolder)} />}>Hapus</DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                  <UploadDocumentDialog folder={childFolder} title={`Tambah dokumen ke ${childFolder.split("/").at(-1)}`} trigger={<Button type="button" size="icon-sm" variant="outline" aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onFiles={addFiles} />
+                </div>
+              ))}
+              {folderItems.map((item) => (
+                <div key={item.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                    <HugeiconsIcon icon={documentIcon(item.fileType)} strokeWidth={2} className="size-5" />
+                  </span>
+                  <span className="grid min-w-0 flex-1 gap-1">
+                    {editingDocumentId === item.id ? (
+                      <Input defaultValue={item.name} onChange={(event) => setItems((current) => current.map((document) => document.id === item.id ? { ...document, name: event.target.value, url: `/api/files?key=lomba-bergengsi/${year}/${slugify(event.target.value)}` } : document))} />
+                    ) : (
+                      <span className="truncate text-sm">{item.name}</span>
+                    )}
+                    <span className="text-xs text-muted-foreground">{item.fileType ?? "File"} · {fileSizeLabel(item.fileSize)}</span>
+                  </span>
+                  <div className="flex shrink-0 gap-2">
+                    <Button type="button" size="icon-sm" variant="outline" onClick={() => setEditingDocumentId(editingDocumentId === item.id ? null : item.id)} aria-label="Edit dokumen">
+                      <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
+                    </Button>
+                    <Button type="button" size="icon-sm" variant="destructive" onClick={() => deleteDocument(item)} aria-label="Hapus dokumen">
+                      <HugeiconsIcon icon={Delete02Icon} className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        )
+      })}
+      {rootItems.length ? <div className="mt-4 grid gap-1 border-t pt-4">
+        {rootItems.map((item) => (
+          <div key={item.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              <HugeiconsIcon icon={documentIcon(item.fileType)} strokeWidth={2} className="size-5" />
+            </span>
+            <span className="grid min-w-0 flex-1 gap-1">
+              {editingDocumentId === item.id ? (
+                <Input defaultValue={item.name} onChange={(event) => setItems((current) => current.map((document) => document.id === item.id ? { ...document, name: event.target.value, url: `/api/files?key=lomba-bergengsi/${year}/${slugify(event.target.value)}` } : document))} />
+              ) : (
+                <span className="truncate text-sm">{item.name}</span>
+              )}
+              <span className="text-xs text-muted-foreground">{item.fileType ?? "File"} · {fileSizeLabel(item.fileSize)}</span>
+            </span>
+            <div className="flex shrink-0 gap-2">
+              <Button type="button" size="icon-sm" variant="outline" onClick={() => setEditingDocumentId(editingDocumentId === item.id ? null : item.id)} aria-label="Edit dokumen">
+                <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
+              </Button>
+              <Button type="button" size="icon-sm" variant="destructive" onClick={() => deleteDocument(item)} aria-label="Hapus dokumen">
+                <HugeiconsIcon icon={Delete02Icon} className="size-4" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div> : null}
+    </form>
+  )
+}
+
+function TimelinePreview({ year }: { year: CompetitionYear }) {
+  return (
+    <section className="rounded-xl border bg-card p-4 md:p-5">
+      <Timeline>
+        {year.timeline.map((item) => (
+          <TimelineItem key={item.id}>
+            <TimelineDot />
+            <TimelineConnector />
+            <TimelineContent>
+              <TimelineHeader>
+                <TimelineTitle>{item.title}</TimelineTitle>
+                <TimelineTime>{formatDateRange(item.startDate, item.endDate)}</TimelineTime>
+              </TimelineHeader>
+              {item.description && <TimelineDescription className="mt-2 leading-6">{item.description}</TimelineDescription>}
+            </TimelineContent>
+          </TimelineItem>
+        ))}
+      </Timeline>
+    </section>
+  )
+}
+
+function values(formData: FormData, name: string) {
+  return formData.getAll(name).map(String).filter(Boolean)
+}
+
+function sectionFromForm(year: CompetitionYear, section: string, formData: FormData): CompetitionYear {
+  if (section === "Ringkasan") {
+    const deadline = String(formData.get("deadline") ?? year.nearestDeadline?.date ?? "")
+    return {
+      ...year,
+      summary: String(formData.get("summary") ?? year.summary),
+      eligibility: {
+        ...year.eligibility,
+        participantFormat: String(formData.get("participant")) as CompetitionYear["eligibility"]["participantFormat"],
+        summary: String(formData.get("requirement") ?? year.eligibility.summary),
+      },
+      nearestDeadline: deadline ? { title: "Deadline pendaftaran", date: deadline, status: "active" } : undefined,
+    }
+  }
+
+  if (section === "Detail Program") return { ...year, description: JSON.stringify(values(formData, "detailTitle").map((title, index) => ({ title, content: values(formData, "detailContent")[index] ?? "" }))) }
+
+  if (section === "Cabang") return {
+    ...year,
+    schemes: values(formData, "schemeTitle").map((title, index) => ({
+      id: `${year.year}-scheme-${index}`,
+      shortName: title,
+      name: values(formData, "schemeSubtitle")[index] ?? title,
+      description: values(formData, "schemeContent")[index] ?? "",
+      participantFormat: year.eligibility.participantFormat,
+    })),
+  }
+
+  if (section === "Timeline") return {
+    ...year,
+    timeline: values(formData, "timelineTitle").map((title, index) => ({
+      id: `${year.year}-timeline-${index}`,
+      title,
+      startDate: values(formData, "timelineStart")[index],
+      endDate: values(formData, "timelineEnd")[index],
+      description: values(formData, "timelineDescription")[index],
+      status: "upcoming",
+    })),
+  }
+
+  if (section === "Dokumen") return {
+    ...year,
+    folders: values(formData, "folderName"),
+    documents: values(formData, "documentName").map((name, index) => ({
+      id: `${year.year}-document-${index}`,
+      name,
+      category: "other",
+      year: year.year,
+      folder: values(formData, "documentFolder")[index],
+      fileType: values(formData, "documentFileType")[index] || "FILE",
+      fileSize: Number(values(formData, "documentFileSize")[index]) || undefined,
+      url: values(formData, "documentUrl")[index] || "#",
+      storageKey: values(formData, "documentStorageKey")[index],
+      sourceName: values(formData, "documentFolder")[index],
+      isOfficial: true,
+      isVerified: true,
+    })),
+  }
+
+  return year
+}
+
+function DocumentsEditSidebar({ year, isSaving, onCancel, action }: { year: CompetitionYear; isSaving?: boolean; onCancel: () => void; action: (folders: string[], items: EditableDocument[]) => void | Promise<void> }) {
+  return (
+    <aside className="sticky top-[calc(var(--header-height)+1rem)] h-[calc(100svh-var(--header-height)-2rem)]">
+      <Sidebar side="right" collapsible="none" className="h-full w-full rounded-xl border bg-card p-4 text-card-foreground">
+        <SidebarHeader className="px-2 pt-0 pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Dokumen Kompetisi</h2>
+              <p className="text-sm text-muted-foreground">Perubahan masuk storage setelah Simpan.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={onCancel}>Batal</Button>
+              <Button size="sm" type="submit" form="documents-form" disabled={isSaving}>{isSaving ? "Menyimpan..." : "Simpan"}</Button>
+            </div>
+          </div>
+        </SidebarHeader>
+        <SidebarContent className="overflow-auto px-0 pt-2">
+          <DocumentsEditor documents={year.documents} folders={year.folders} year={year.year} action={action} />
+        </SidebarContent>
+      </Sidebar>
+    </aside>
+  )
+}
+
+export function AdminPrestigiousEditClient({ initialProgram, initialYear, activeTab }: { initialProgram: CompetitionProgram; initialYear: number; activeTab: CompetitionTab }) {
+  const router = useRouter()
+  const [program, setProgram] = useState(() => cloneProgram(initialProgram))
+  const [editing, setEditing] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [selectedNewYear, setSelectedNewYear] = useState(yearOptions.find((item) => !initialProgram.availableYears.includes(item)) ?? yearOptions[0])
+  const [copySourceYear, setCopySourceYear] = useState(initialYear)
+  const [heroName, setHeroName] = useState(initialProgram.name)
+  const [heroWebsite, setHeroWebsite] = useState(initialProgram.officialWebsite ?? "")
+  const [logoPreview, setLogoPreview] = useState<string | undefined>(initialProgram.logoUrl)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [heroBadges, setHeroBadges] = useState(() => initialProgram.badges ?? [])
+  const year = useMemo(() => program.years.find((item) => item.year === initialYear) ?? program.years[0], [program, initialYear])
+
+  async function persistYears(years: CompetitionYear[], activeYear: number, availableYears: number[]) {
+    setIsSaving(true)
+    const response = await fetch("/api/admin/prestigious-competitions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: program.id,
+        payload: {
+          description: program.description,
+          officialWebsite: program.officialWebsite,
+          logoStorageKey: program.logoStorageKey,
+          activeYear,
+          availableYears,
+          years,
+        },
+      }),
+    })
+
+    if (!response.ok) {
+      setIsSaving(false)
+      toast.error("Gagal menyimpan tahun")
+      throw new Error("Failed to save years")
+    }
+    toast.success("Tahun disimpan")
+    setIsSaving(false)
+  }
+
+  async function addYear() {
+    const value = selectedAddYear
+    if (!value) return toast.error("Semua tahun sudah ada")
+    if (program.availableYears.includes(value)) return toast.error("Tahun sudah ada")
+
+    const sourceYear = program.years.find((item) => item.year === selectedCopyYear) ?? year
+    const years = [...program.years, cloneYear(sourceYear, value)].sort((a, b) => a.year - b.year)
+    const availableYears = sortNumbers([...program.availableYears, value])
+
+    setProgram((current) => ({ ...current, activeYear: value, availableYears, years }))
+    await persistYears(years, value, availableYears)
+  }
+
+  async function deleteYear() {
+    if (program.years.length <= 1) return
+
+    const years = program.years.filter((item) => item.year !== year.year).sort((a, b) => a.year - b.year)
+    const availableYears = sortNumbers(program.availableYears.filter((item) => item !== year.year))
+    const activeYear = availableYears.at(-1) ?? years[0]?.year ?? program.activeYear
+
+    setProgram((current) => ({ ...current, years, availableYears, activeYear }))
+    await persistYears(years, activeYear, availableYears)
+  }
+
+  async function saveHero(formData: FormData) {
+    setIsSaving(true)
+    const oldLogoKey = program.logoStorageKey ?? keyFromFileUrl(program.logoUrl)
+    const name = String(formData.get("name") ?? program.name)
+    const nextSlug = slugify(name) || program.slug
+    let newLogoKey: string | undefined
+    let logoUrl = logoPreview ?? null
+
+    try {
+      if (logoFile) {
+        const logoFormData = new FormData()
+        logoFormData.set("file", logoFile)
+        logoFormData.set("id", program.id)
+        logoFormData.set("slug", nextSlug)
+        logoFormData.set("purpose", "logo")
+        const uploadResponse = await fetch("/api/admin/prestigious-competitions/files", { method: "POST", body: logoFormData })
+        const uploaded = await uploadResponse.json() as { key?: string; url?: string }
+
+        if (!uploadResponse.ok || !uploaded.key) throw new Error("Failed to upload logo")
+        newLogoKey = uploaded.key
+        logoUrl = uploaded.url ?? logoUrl
+      }
+
+      const logoStorageKey = logoUrl ? newLogoKey ?? oldLogoKey : undefined
+      const response = await fetch("/api/admin/prestigious-competitions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: program.id,
+          name,
+          slug: nextSlug,
+          logoUrl,
+          payload: {
+            description: formData.get("description"),
+            officialWebsite: formData.get("officialWebsite"),
+            logoStorageKey,
+            badges: formData.getAll("badge").map(String).filter(Boolean),
+            year,
+            years: program.years,
+            activeYear: year.year,
+            availableYears: program.availableYears,
+          },
+        }),
+      })
+
+      if (!response.ok) throw new Error("Failed to save hero")
+      if (oldLogoKey && oldLogoKey !== logoStorageKey) await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(oldLogoKey)}`, { method: "DELETE" })
+
+      const badges = formData.getAll("badge").map(String).filter(Boolean)
+      setProgram((current) => ({ ...current, name, slug: nextSlug, description: String(formData.get("description") ?? current.description), logoUrl: logoUrl ?? undefined, logoStorageKey, officialWebsite: String(formData.get("officialWebsite") ?? current.officialWebsite), badges }))
+      if (nextSlug !== program.slug) router.replace(`/lomba-bergengsi/${nextSlug}${window.location.search}`)
+      setHeroName(name)
+      setHeroWebsite(String(formData.get("officialWebsite") ?? ""))
+      setLogoPreview(logoUrl ?? undefined)
+      setLogoFile(null)
+      setHeroBadges(badges)
+      toast.success("Hero disimpan")
+    } catch (error) {
+      if (newLogoKey) await fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(newLogoKey)}`, { method: "DELETE" })
+      toast.error("Gagal menyimpan hero")
+      throw error
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function saveDocuments(folders: string[], items: EditableDocument[]) {
+    setIsSaving(true)
+    const uploadedKeys: string[] = []
+
+    try {
+      const documents = await Promise.all(items.map(async ({ pendingFile, ...item }) => {
+        if (!pendingFile) return item
+
+        const formData = new FormData()
+        formData.set("file", pendingFile)
+        formData.set("id", program.id)
+        formData.set("slug", program.slug)
+        formData.set("year", String(year.year))
+        formData.set("folder", item.folder)
+        const response = await fetch("/api/admin/prestigious-competitions/files", { method: "POST", body: formData })
+        const uploaded = await response.json() as { key?: string; url?: string; fileType?: string; fileSize?: number }
+
+        if (!response.ok || !uploaded.key) throw new Error("Failed to upload document")
+        uploadedKeys.push(uploaded.key)
+
+        return { ...item, storageKey: uploaded.key, url: uploaded.url ?? "#", fileType: uploaded.fileType ?? item.fileType, fileSize: uploaded.fileSize ?? item.fileSize }
+      }))
+      const years = program.years.map((item) => item.year === year.year ? { ...item, folders, documents } : item)
+      const response = await fetch("/api/admin/prestigious-competitions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: program.id,
+          payload: {
+            description: program.description,
+            officialWebsite: program.officialWebsite,
+            logoStorageKey: program.logoStorageKey,
+            activeYear: year.year,
+            availableYears: program.availableYears,
+            years,
+          },
+        }),
+      })
+
+      if (!response.ok) throw new Error("Failed to save documents")
+      toast.success("Dokumen disimpan")
+      setProgram((current) => ({ ...current, years }))
+      setEditing(null)
+    } catch (error) {
+      await Promise.all(uploadedKeys.map((key) => fetch(`/api/admin/prestigious-competitions/files?key=${encodeURIComponent(key)}`, { method: "DELETE" })))
+      toast.error("Gagal menyimpan dokumen")
+      throw error
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function saveSection(formData: FormData) {
+    setIsSaving(true)
+    const section = String(formData.get("section"))
+    const years = program.years.map((item) => item.year === year.year ? sectionFromForm(item, section, formData) : item)
+    const category = values(formData, "category").flatMap((item) => item.split(",").map((value) => value.trim()).filter(Boolean))
+    const organizer = String(formData.get("organizer") ?? program.organizer.name)
+    const summaryData = section === "Ringkasan" ? {
+      category: category.join(", "),
+      organizer,
+      participant: String(formData.get("participant") ?? year.eligibility.participantFormat),
+      requirement: String(formData.get("requirement") ?? year.eligibility.summary),
+      deadline: String(formData.get("deadline") ?? year.nearestDeadline?.date ?? ""),
+      status: statusFromDeadline(String(formData.get("deadline") ?? year.nearestDeadline?.date ?? "")),
+    } : {}
+
+    const response = await fetch("/api/admin/prestigious-competitions", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: program.id,
+        ...summaryData,
+        payload: {
+          description: program.description,
+          officialWebsite: program.officialWebsite,
+          logoStorageKey: program.logoStorageKey,
+          category: section === "Ringkasan" ? category : program.category,
+          activeYear: year.year,
+          availableYears: program.availableYears,
+          years,
+        },
+      }),
+    })
+
+    if (!response.ok) {
+      setIsSaving(false)
+      toast.error(`Gagal menyimpan ${section}`)
+      throw new Error("Failed to save section")
+    }
+    toast.success(`${section} disimpan`)
+    setProgram((current) => section === "Ringkasan" ? { ...current, category: category as CompetitionProgram["category"], organizer: { ...current.organizer, name: organizer, shortName: organizer }, years } : { ...current, years })
+    setEditing(null)
+    setIsSaving(false)
+  }
+
+  const sortedAvailableYears = sortNumbers(program.availableYears)
+  const availableNewYears = yearOptions.filter((item) => !sortedAvailableYears.includes(item))
+  const selectedAddYear = availableNewYears.includes(selectedNewYear) ? selectedNewYear : availableNewYears[0]
+  const selectedCopyYear = sortedAvailableYears.includes(copySourceYear) ? copySourceYear : sortedAvailableYears[0]
+
+  function section(content: React.ReactNode, editor: React.ReactNode, name: string) {
+    const formId = `${name.toLowerCase().replaceAll(" ", "-")}-form`
+
+    return (
+      <EditShell title={name} editing={editing === name} formId={formId} isSaving={isSaving} onEdit={() => setEditing(name)} onCancel={() => setEditing(null)}>
+        {editing === name ? <form id={formId} action={saveSection}><input type="hidden" name="section" value={name} />{editor}</form> : content}
+      </EditShell>
+    )
+  }
+
+  return (
+    <div className="flex flex-1 flex-col gap-4 px-4 py-4">
+      <div className="flex justify-end gap-2">
+        <Dialog>
+          <DialogTrigger render={<Button size="sm" variant="outline" />}>Edit Hero</DialogTrigger>
+          <DialogContent className="flex h-[82vh] w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden sm:h-[78vh] sm:w-[72rem] sm:max-w-[72rem]">
+            <div className="min-h-0 flex-1 overflow-y-auto pr-2">
+              <DialogHeader className="mb-4">
+                <DialogTitle>Edit hero section</DialogTitle>
+                <DialogDescription>Ubah teks hero dan logo lomba.</DialogDescription>
+              </DialogHeader>
+              <form id="hero-form" className="grid gap-4 md:grid-cols-[20rem_1fr]" action={saveHero}>
+                <div className="grid gap-4 md:order-first">
+                  <Field label="Logo">
+                    <div className="grid gap-3">
+                      <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl border bg-muted bg-contain bg-center bg-no-repeat p-3 text-2xl font-semibold" style={logoPreview ? { backgroundImage: `url(${logoPreview})` } : undefined}>
+                        {!logoPreview && (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
+                      </div>
+                      <input key={logoPreview ? "hero-logo-filled" : "hero-logo-empty"} id="hero-logo-upload" type="file" accept="image/*" className="sr-only" onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        if (!file) return
+                        setLogoFile(file)
+                        setLogoPreview(URL.createObjectURL(file))
+                      }} />
+                      {logoPreview ? (
+                        <div className="flex gap-2">
+                          <Button type="button" variant="destructive" onClick={() => { setLogoPreview(undefined); setLogoFile(null) }}>Hapus Foto</Button>
+                          <label htmlFor="hero-logo-upload" className={buttonVariants({ variant: "outline" })}>Ganti Foto</label>
+                        </div>
+                      ) : (
+                        <label htmlFor="hero-logo-upload" className={buttonVariants({ className: "w-full" })}>Upload Logo</label>
+                      )}
+                    </div>
+                  </Field>
+                  <Field label="Badge">
+                    <div className="grid gap-3">
+                      {heroBadges.map((badge, index) => (
+                        <div key={index} className="flex gap-2">
+                          <Input name="badge" value={badge} onChange={(event) => setHeroBadges((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
+                          <Button type="button" variant="outline" onClick={() => setHeroBadges((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Hapus</Button>
+                        </div>
+                      ))}
+                      <Button type="button" variant="outline" className="w-fit" onClick={() => setHeroBadges((current) => [...current, ""])}>
+                        <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+                        Tambah Badge
+                      </Button>
+                    </div>
+                  </Field>
+                </div>
+                <div className="grid content-start gap-4">
+                  <Field label="Nama Program"><Input name="name" value={heroName} onChange={(event) => setHeroName(event.target.value)} /></Field>
+                  <Field label="Deskripsi"><Textarea name="description" defaultValue={program.description} /></Field>
+                  <Field label="Link Web Asli"><Input name="officialWebsite" value={heroWebsite} onChange={(event) => setHeroWebsite(event.target.value)} type="url" /></Field>
+                  <p className="text-sm text-muted-foreground">Slug draft otomatis dibuat dari judul saat pertama kali disimpan.</p>
+                </div>
+              </form>
+            </div>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+              <Button type="submit" form="hero-form" disabled={isSaving}>{isSaving ? "Menyimpan..." : "Simpan"}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog>
+          <DialogTrigger render={<Button size="sm" variant="destructive" disabled={program.years.length <= 1} />}>
+            <HugeiconsIcon icon={Delete02Icon} className="size-4" />
+            Hapus Tahun
+          </DialogTrigger>
+          <DialogContent className="max-w-xs">
+            <DialogHeader>
+              <DialogTitle>Hapus tahun {year.year}?</DialogTitle>
+              <DialogDescription>Semua data untuk tahun ini akan dihapus.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+              <DialogClose render={<Button variant="destructive" onClick={deleteYear} />}>Hapus</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog>
+          <DialogTrigger render={<Button size="sm" variant="outline" />}>
+            <HugeiconsIcon icon={PlusSignIcon} className="size-4" />
+            Tambah Tahun
+          </DialogTrigger>
+          <DialogContent className="max-w-xs">
+            <DialogHeader>
+              <DialogTitle>Tambah tahun?</DialogTitle>
+              <DialogDescription>Pilih tahun 2020-2030. Data tahun baru dibuat kosong dari struktur tahun aktif.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <Field label="Tahun Baru">
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex h-9 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50" disabled={availableNewYears.length === 0}>
+                    {availableNewYears.length === 0 ? "Semua tahun sudah ada" : selectedAddYear}
+                    <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-(--anchor-width)">
+                    {availableNewYears.map((option) => (
+                      <DropdownMenuItem key={option} onClick={() => setSelectedNewYear(option)}>
+                        {option}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
+              <Field label="Copy dari tahun">
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="inline-flex h-9 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+                    {selectedCopyYear}
+                    <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-(--anchor-width)">
+                    {sortedAvailableYears.map((option) => (
+                      <DropdownMenuItem key={option} onClick={() => setCopySourceYear(option)}>
+                        {option}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
+            </div>
+            <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+              <DialogClose render={<Button onClick={addYear} disabled={availableNewYears.length === 0} />}>Tambah</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <CompetitionDetailHeader program={program} year={year} years={sortedAvailableYears} selectedYear={year.year} badges={heroBadges} mobileSidebarAction={<CompetitionMobileSheet years={sortedAvailableYears} selectedYear={year.year} year={year} />} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <main className="min-w-0 space-y-4">
+          <CompetitionDetailTabs activeTab={activeTab} />
+          {activeTab === "summary" ? section(<CompetitionSummaryTab program={program} year={year} />, <SummaryEditor program={program} year={year} />, "Ringkasan") : null}
+          {activeTab === "detail" ? section(<CompetitionDetailTab program={program} year={year} />, <DetailEditor year={year} />, "Detail Program") : null}
+          {activeTab === "schemes" ? section(<CompetitionSchemesTab year={year} />, <SchemesEditor year={year} />, "Cabang") : null}
+          {activeTab === "timeline" ? section(<TimelinePreview year={year} />, <TimelineEditor items={year.timeline} />, "Timeline") : null}
+        </main>
+        <div className="hidden lg:block">
+          {editing === "Dokumen" ? (
+            <DocumentsEditSidebar year={year} isSaving={isSaving} onCancel={() => setEditing(null)} action={saveDocuments} />
+          ) : (
+            <CompetitionSidebar
+              years={sortedAvailableYears}
+              selectedYear={year.year}
+              year={year}
+              headerAction={<Button size="sm" variant="outline" onClick={() => setEditing("Dokumen")}>Edit</Button>}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
