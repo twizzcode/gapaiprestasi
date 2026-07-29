@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
-const authHost = process.env.BETTER_AUTH_LOGIN_HOST ?? "lvh.me:3000"
+const authHost = process.env.BETTER_AUTH_LOGIN_HOST ?? (process.env.NODE_ENV === "production" ? "gapaiprestasi.id" : "lvh.me:3000")
 
 function normalizeCallbackURL(request: NextRequest) {
   const callbackURL = request.nextUrl.searchParams.get("callbackURL")
