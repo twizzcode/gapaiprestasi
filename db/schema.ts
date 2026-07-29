@@ -60,3 +60,43 @@ export const prestigiousCompetition = pgTable("prestigious_competition", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
+
+export const savedPrestigiousCompetition = pgTable("saved_prestigious_competition", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  competitionId: text("competition_id").notNull().references(() => prestigiousCompetition.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.competitionId] })])
+
+export const scholarship = pgTable("scholarship", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  levels: jsonb("levels").$type<string[]>().notNull(),
+  badges: jsonb("badges").$type<string[]>(),
+  type: text("type").notNull(),
+  sktm: text("sktm").notNull(),
+  universities: jsonb("universities").$type<string[]>().notNull(),
+  organizer: text("organizer").notNull(),
+  basis: text("basis").notNull(),
+  deadline: text("deadline").notNull(),
+  status: text("status").notNull(),
+  stars: integer("stars").notNull().default(0),
+  summary: text("summary").notNull(),
+  description: text("description").notNull(),
+  officialWebsite: text("official_website"),
+  requirements: jsonb("requirements").$type<Array<string | { title: string; content: string }>>().notNull(),
+  schemes: jsonb("schemes").$type<Array<{ title: string; description: string }>>().notNull(),
+  documents: jsonb("documents").$type<Array<{ title: string; url: string; type: string }>>().notNull(),
+  links: jsonb("links").$type<Array<{ title: string; url: string }>>().notNull(),
+  timeline: jsonb("timeline").$type<Array<{ title: string; date: string; description: string }>>().notNull(),
+  years: jsonb("years").$type<Record<number, unknown>>(),
+  isPublished: boolean("is_published").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const savedScholarship = pgTable("saved_scholarship", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  scholarshipId: text("scholarship_id").notNull().references(() => scholarship.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.scholarshipId] })])

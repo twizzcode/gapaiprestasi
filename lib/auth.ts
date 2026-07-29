@@ -19,9 +19,9 @@ export const auth = betterAuth({
     "http://lvh.me:3000",
     "http://app.lvh.me:3000",
     "http://admin.lvh.me:3000",
-    "https://gerbangprestasi.my.id",
-    "https://app.gerbangprestasi.my.id",
-    "https://admin.gerbangprestasi.my.id",
+    "https://gapaiprestasi.id",
+    "https://app.gapaiprestasi.id",
+    "https://admin.gapaiprestasi.id",
   ],
   user: {
     additionalFields: {

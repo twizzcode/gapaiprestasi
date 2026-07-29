@@ -26,7 +26,7 @@ export async function requireAuth() {
 export async function requireAdmin() {
   const session = await requireAuth()
   const user = session.user as UserWithRole
-  if (user.role !== "admin") {
+  if (user.role !== "admin" && user.role !== "developer") {
     throw new Error("Forbidden: Admin access required")
   }
   return session
@@ -36,7 +36,7 @@ export async function isAdmin() {
   try {
     const session = await getSession()
     const user = session?.user as UserWithRole
-    return user?.role === "admin"
+    return user?.role === "admin" || user?.role === "developer"
   } catch {
     return false
   }
