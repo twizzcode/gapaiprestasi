@@ -3,6 +3,7 @@ import { db } from "@/db"
 import { prestigiousCompetition } from "@/db/schema"
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm"
 import type { SQL } from "drizzle-orm"
+import { statusFromSchedule } from "@/lib/competition/detail/status"
 import type { CompetitionCategory, CompetitionLevel, CompetitionProgram, CompetitionYear, ProgramStatus } from "@/lib/competition/detail/types"
 
 export type PrestigiousCompetitionRow = typeof prestigiousCompetition.$inferSelect
@@ -49,17 +50,6 @@ function formatIndonesianDate(value: string) {
   if (!timestamp) return value
 
   return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(timestamp)
-}
-
-function statusFromSchedule(year: CompetitionYear): ProgramStatus {
-  const today = new Date()
-  const todayTimestamp = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
-  const deadlineTimestamp = parseDate(year.nearestDeadline?.date)
-  if (!deadlineTimestamp) return year.status
-  if (todayTimestamp <= deadlineTimestamp) return "open"
-
-  const lastTimelineTimestamp = Math.max(...year.timeline.map((item) => parseDate(item.endDate) ?? parseDate(item.startDate) ?? 0))
-  return lastTimelineTimestamp && todayTimestamp <= lastTimelineTimestamp ? "ongoing" : "finished"
 }
 
 export function createBlankPrestigiousCompetitionValues() {

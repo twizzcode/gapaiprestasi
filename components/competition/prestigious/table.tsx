@@ -1,9 +1,10 @@
-import { FavouriteIcon } from "@hugeicons/core-free-icons"
+import { StarIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 
 import { CompetitionLogo } from "@/components/competition/logo"
+import { PrestigiousStarButton } from "@/components/competition/prestigious/star-button"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -35,6 +36,7 @@ type Props = {
   emptyText: string
   action?: (row: PrestigiousTableRow) => ReactNode
   linked?: boolean
+  interactiveStars?: boolean
 }
 
 function LinkedCell({ href, children, className = "" }: { href: string; children: ReactNode; className?: string }) {
@@ -51,23 +53,22 @@ function PlainCell({ children, className = "" }: { children: ReactNode; classNam
   return <TableCell className={`border-r px-3 py-3 ${className}`}><span className="line-clamp-4 whitespace-normal break-words leading-5">{children}</span></TableCell>
 }
 
-export function PrestigiousCompetitionTable({ rows, emptyText, action, linked = false }: Props) {
-  const colSpan = action ? 10 : 9
+export function PrestigiousCompetitionTable({ rows, emptyText, action, linked = false, interactiveStars = false }: Props) {
+  const colSpan = action ? 9 : 8
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <Table className="min-w-[72rem] table-fixed">
+      <Table className="min-w-[64rem] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[7.5rem] border-r text-center">Logo</TableHead>
-            <TableHead className="w-44 border-r text-center">Nama Program</TableHead>
-            <TableHead className="w-28 border-r text-center">Kategori</TableHead>
-            <TableHead className="w-28 border-r text-center">Peserta</TableHead>
-            <TableHead className="w-36 border-r text-center">Penyelenggara</TableHead>
-            <TableHead className="border-r text-center">Informasi Tambahan</TableHead>
-            <TableHead className="w-32 border-r text-center">Deadline</TableHead>
-            <TableHead className="w-28 border-r text-center">Status</TableHead>
-            <TableHead className={action ? "w-24 border-r text-center" : "w-24 text-center"}>Star</TableHead>
+            <TableHead className="w-24 border-r text-center">Logo</TableHead>
+            <TableHead className="w-60 border-r text-center">Nama Program</TableHead>
+            <TableHead className="w-36 border-r text-center">Kategori</TableHead>
+            <TableHead className="w-20 border-r text-center">Peserta</TableHead>
+            <TableHead className="w-52 border-r text-center">Penyelenggara</TableHead>
+            <TableHead className="w-24 border-r text-center">Deadline</TableHead>
+            <TableHead className="w-24 border-r text-center">Status</TableHead>
+            <TableHead className={action ? "w-20 border-r text-center" : "w-20 text-center"}>Star</TableHead>
             {action && <TableHead className="w-24 text-center">Aksi</TableHead>}
           </TableRow>
         </TableHeader>
@@ -81,7 +82,12 @@ export function PrestigiousCompetitionTable({ rows, emptyText, action, linked = 
           )}
           {rows.map((row) => {
             const href = `/lomba-bergengsi/${row.slug}`
-            const cells = [row.category, row.participant, row.organizer, row.requirement, row.deadline]
+            const cells = [
+              { text: row.category, className: "" },
+              { text: row.participant, className: "text-center" },
+              { text: row.organizer, className: "" },
+              { text: row.deadline, className: "text-center" },
+            ]
 
             return (
               <TableRow key={row.id} className="align-top hover:bg-muted/50">
@@ -97,7 +103,7 @@ export function PrestigiousCompetitionTable({ rows, emptyText, action, linked = 
                   )}
                 </TableCell>
                 <LinkedCell href={href} className="font-medium">{row.name}</LinkedCell>
-                {cells.map((cell, index) => linked ? <LinkedCell key={index} href={href}>{cell}</LinkedCell> : <PlainCell key={index}>{cell}</PlainCell>)}
+                {cells.map((cell, index) => linked ? <LinkedCell key={index} href={href} className={cell.className}>{cell.text}</LinkedCell> : <PlainCell key={index} className={cell.className}>{cell.text}</PlainCell>)}
                 <TableCell className="border-r p-0">
                   {linked ? (
                     <Link className="block h-full px-3 py-3 text-center" href={href}>
@@ -110,14 +116,11 @@ export function PrestigiousCompetitionTable({ rows, emptyText, action, linked = 
                   )}
                 </TableCell>
                 <TableCell className={action ? "border-r p-0" : "p-0"}>
-                  {linked ? (
-                    <Link className="flex h-full items-center justify-center gap-2 px-3 py-3 text-sm font-medium" href={href}>
-                      <HugeiconsIcon icon={FavouriteIcon} strokeWidth={2} className="size-4 text-yellow-500" />
-                      {row.stars}
-                    </Link>
+                  {interactiveStars ? (
+                    <PrestigiousStarButton slug={row.slug} stars={row.stars} />
                   ) : (
                     <div className="flex items-center justify-center gap-2 px-3 py-3 text-sm font-medium">
-                      <HugeiconsIcon icon={FavouriteIcon} strokeWidth={2} className="size-4 text-yellow-500" />
+                      <HugeiconsIcon icon={StarIcon} strokeWidth={2} className="size-4 text-yellow-500" />
                       {row.stars}
                     </div>
                   )}

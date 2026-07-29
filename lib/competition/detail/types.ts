@@ -115,6 +115,8 @@ export type DiscussionTopic = {
 
 export type CompetitionYear = {
   year: number
+  logoUrl?: string
+  logoStorageKey?: string
   status: ProgramStatus
   summary: string
   description?: string

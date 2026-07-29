@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Separator } from "@/components/ui/separator"
 import { Timeline, TimelineConnector, TimelineContent, TimelineDescription, TimelineDot, TimelineHeader, TimelineItem, TimelineTime, TimelineTitle } from "@/components/ui/timeline"
+import { programStatusClassNames, programStatusLabels, statusFromSchedule } from "@/lib/competition/detail/status"
 import type { CompetitionProgram, CompetitionYear } from "@/lib/competition/detail/types"
 import { formatDate, formatDateRange } from "./competition-utils"
 
@@ -21,25 +22,15 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
-function statusFromDeadline(date?: string) {
-  if (!date) return "Belum ada deadline"
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(date)
-  target.setHours(0, 0, 0, 0)
-
-  return target >= today ? "Dibuka" : "Tutup"
-}
-
 export function CompetitionSummaryTab({ program, year }: Props) {
+  const status = statusFromSchedule(year)
   const fields = [
     ["Kategori", program.category.join(", ")],
     ["Peserta", year.eligibility.participantFormat],
     ["Penyelenggara", program.organizer.name],
     ["Informasi Tambahan", year.eligibility.summary],
     ["Deadline", year.nearestDeadline?.date ? formatDate(year.nearestDeadline.date) : "Belum tersedia"],
-    ["Status", statusFromDeadline(year.nearestDeadline?.date)],
+    ["Status", status],
   ]
 
   return (
@@ -51,7 +42,7 @@ export function CompetitionSummaryTab({ program, year }: Props) {
           {fields.map(([label, value]) => (
             <div key={label} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
               <dt className="font-medium text-foreground">{label}</dt>
-              <dd>{label === "Status" ? <Badge variant="secondary">{value}</Badge> : value}</dd>
+              <dd>{label === "Status" ? <Badge className={programStatusClassNames[value as keyof typeof programStatusClassNames]} variant="secondary">{programStatusLabels[value as keyof typeof programStatusLabels]}</Badge> : value}</dd>
             </div>
           ))}
         </dl>

@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDown01Icon, ArrowRight01Icon, Delete02Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PencilEdit02Icon, PlusSignIcon, PptIcon, Upload01Icon } from "@hugeicons/core-free-icons"
+import { ArrowDown01Icon, ArrowRight01Icon, Delete02Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, Link01Icon, PdfIcon, PencilEdit02Icon, PlusSignIcon, PptIcon, Video01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
@@ -38,7 +38,7 @@ import { CompetitionDetailHeader } from "@/components/competition/detail/competi
 import { CompetitionDetailTabs } from "@/components/competition/detail/competition-detail-tabs"
 import { CompetitionMobileSheet, CompetitionSidebar } from "@/components/competition/detail/competition-sidebar"
 import { CompetitionDetailTab, CompetitionSchemesTab, CompetitionSummaryTab } from "@/components/competition/detail/competition-tabs-content"
-import { fileSizeLabel, formatDateRange } from "@/components/competition/detail/competition-utils"
+import { formatDateRange } from "@/components/competition/detail/competition-utils"
 import { prestigiousFileDeletePath, prestigiousFilesPath } from "@/lib/competition/prestigious-files"
 import { storageKeyFromFileUrl } from "@/lib/storage"
 
@@ -60,6 +60,8 @@ function cloneYear(year: CompetitionYear, value: number): CompetitionYear {
   return {
     ...structuredClone(year),
     year: value,
+    logoUrl: undefined,
+    logoStorageKey: undefined,
     documents: [],
     folders: [],
   }
@@ -305,13 +307,70 @@ function deleteStoredFile(key: string) {
   return fetch(prestigiousFileDeletePath(key), { method: "DELETE" })
 }
 
-type EditableDocument = CompetitionDocument & { folder: string; storageKey?: string; pendingFile?: File }
+type EditableDocument = CompetitionDocument & { folder: string; storageKey?: string }
 
-function UploadDocumentDialog({ folder, title, trigger, onFiles }: { folder: string; title: string; trigger: React.ReactElement; onFiles: (folder: string, files: FileList | File[]) => void }) {
+const documentTypeOptions = [
+  { value: "PDF", icon: PdfIcon },
+  { value: "PPT", icon: PptIcon },
+  { value: "DOC", icon: DocIcon },
+  { value: "Image", icon: FileImageIcon },
+  { value: "Link", icon: Link01Icon },
+  { value: "Video", icon: Video01Icon },
+]
+
+function DocumentTypeDropdown({ value, onChange, name }: { value: string; onChange: (value: string) => void; name?: string }) {
+  const selected = documentTypeOptions.find((option) => option.value === value)
+  const Icon = selected?.icon ?? File01Icon
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="inline-flex h-10 w-full items-center justify-between rounded-lg border bg-background px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+        <span className="inline-flex items-center gap-2">
+          <HugeiconsIcon icon={Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+          {selected?.value ?? "Pilih Type"}
+        </span>
+        <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-(--anchor-width)">
+        {documentTypeOptions.map((option) => (
+          <DropdownMenuItem key={option.value} onClick={() => onChange(option.value)}>
+            <HugeiconsIcon icon={option.icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+            {option.value}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+      {name && <input type="hidden" name={name} value={value} />}
+    </DropdownMenu>
+  )
+}
+
+function AddDocumentDialog({ folder, title, trigger, year, onAdd }: { folder: string; title: string; trigger: React.ReactElement; year: number; onAdd: (document: EditableDocument) => void }) {
   const [open, setOpen] = useState(false)
+  const [fileType, setFileType] = useState("")
 
-  function add(files: FileList | File[]) {
-    onFiles(folder, files)
+  function submit(formData: FormData) {
+    const name = String(formData.get("name") ?? "").trim()
+    const url = String(formData.get("url") ?? "").trim()
+    const selectedFileType = String(formData.get("fileType") ?? "").trim()
+
+    if (!name || !url || !selectedFileType) {
+      toast.error("Nama, link, dan type wajib diisi")
+      return
+    }
+
+    onAdd({
+      id: randomId(),
+      name,
+      category: "other",
+      year,
+      fileType: selectedFileType,
+      url,
+      sourceName: folder,
+      isOfficial: true,
+      isVerified: true,
+      folder,
+    })
+    setFileType("")
     setOpen(false)
   }
 
@@ -321,13 +380,75 @@ function UploadDocumentDialog({ folder, title, trigger, onFiles }: { folder: str
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Upload file atau drop ke area ini. File masuk storage setelah Simpan.</DialogDescription>
+          <DialogDescription>Masukkan nama, link, dan type dokumen.</DialogDescription>
         </DialogHeader>
-        <label className="grid cursor-pointer place-items-center rounded-xl border border-dashed bg-muted/30 p-8 text-center hover:bg-muted" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); add(event.dataTransfer.files) }}>
-          <HugeiconsIcon icon={Upload01Icon} className="mb-2 size-6 text-muted-foreground" />
-          <span className="text-sm font-medium">Drop file atau klik upload</span>
-          <input type="file" multiple className="sr-only" onChange={(event) => event.target.files && add(event.target.files)} />
-        </label>
+        <form action={submit} className="grid gap-3">
+          <div className="grid gap-2">
+            <Label htmlFor="document-name">Nama</Label>
+            <Input id="document-name" name="name" required />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="document-url">Link</Label>
+            <Input id="document-url" name="url" type="url" required />
+          </div>
+          <div className="grid gap-2">
+            <Label>Type</Label>
+            <DocumentTypeDropdown name="fileType" value={fileType} onChange={setFileType} />
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Batal</DialogClose>
+            <Button type="submit">Tambah</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditDocumentDialog({ item, trigger, onSave }: { item: EditableDocument; trigger: React.ReactElement; onSave: (item: EditableDocument) => void }) {
+  const [open, setOpen] = useState(false)
+  const [fileType, setFileType] = useState(item.fileType ?? "")
+
+  function submit(formData: FormData) {
+    const name = String(formData.get("name") ?? "").trim()
+    const url = String(formData.get("url") ?? "").trim()
+    const selectedFileType = String(formData.get("fileType") ?? "").trim()
+
+    if (!name || !url || !selectedFileType) {
+      toast.error("Nama, link, dan type wajib diisi")
+      return
+    }
+
+    onSave({ ...item, name, url, fileType: selectedFileType })
+    setOpen(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={trigger} />
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Edit dokumen</DialogTitle>
+          <DialogDescription>Ubah nama, link, dan type dokumen.</DialogDescription>
+        </DialogHeader>
+        <form action={submit} className="grid gap-3">
+          <div className="grid gap-2">
+            <Label htmlFor={`document-name-${item.id}`}>Nama</Label>
+            <Input id={`document-name-${item.id}`} name="name" defaultValue={item.name} required />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`document-url-${item.id}`}>Link</Label>
+            <Input id={`document-url-${item.id}`} name="url" type="url" defaultValue={item.url} required />
+          </div>
+          <div className="grid gap-2">
+            <Label>Type</Label>
+            <DocumentTypeDropdown name="fileType" value={fileType} onChange={setFileType} />
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Batal</DialogClose>
+            <Button type="submit">Simpan</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )
@@ -335,8 +456,7 @@ function UploadDocumentDialog({ folder, title, trigger, onFiles }: { folder: str
 
 function DocumentsEditor({ documents, folders: initialFolders, year, action }: { documents: CompetitionDocument[]; folders?: string[]; year: number; action: (folders: string[], items: EditableDocument[]) => void | Promise<void> }) {
   const [folders, setFolders] = useState(() => initialFolders?.length ? initialFolders : Array.from(new Set(documents.map((document) => document.folder).filter(Boolean) as string[])))
-  const [items, setItems] = useState<EditableDocument[]>(() => documents.map((document) => ({ ...document, folder: document.folder ?? "", pendingFile: undefined })))
-  const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null)
+  const [items, setItems] = useState<EditableDocument[]>(() => documents.map((document) => ({ ...document, folder: document.folder ?? "" })))
   const [editingFolder, setEditingFolder] = useState<string | null>(null)
 
   function addFolder(parent?: string) {
@@ -353,43 +473,18 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
     setItems((current) => current.map((item) => item.folder === oldPath || item.folder.startsWith(`${oldPath}/`) ? { ...item, folder: item.folder.replace(oldPath, nextPath), sourceName: item.sourceName === oldPath ? nextPath : item.sourceName } : item))
   }
 
-  async function deleteDocument(item: (typeof items)[number]) {
-    if ("storageKey" in item && item.storageKey) {
-      await deleteStoredFile(String(item.storageKey))
-    }
+  function deleteDocument(item: (typeof items)[number]) {
     setItems((current) => current.filter((document) => document.id !== item.id))
   }
 
-  async function deleteFolder(path: string) {
-    const deletedItems = items.filter((item) => item.folder === path || item.folder.startsWith(`${path}/`))
-    await Promise.allSettled(deletedItems.flatMap((item) => item.storageKey ? [deleteStoredFile(item.storageKey)] : []))
+  function deleteFolder(path: string) {
     setFolders((current) => current.filter((folder) => folder !== path && !folder.startsWith(`${path}/`)))
     setItems((current) => current.filter((item) => item.folder !== path && !item.folder.startsWith(`${path}/`)))
   }
 
-  function addFiles(folder: string, files: FileList | File[]) {
-    const nextItems = Array.from(files).map((file) => {
-      const name = file.name.replace(/\.[^/.]+$/, "")
-
-      return {
-        id: randomId(),
-        name,
-        category: "other" as const,
-        year,
-        fileType: file.name.split(".").pop()?.toUpperCase() ?? "FILE",
-        fileSize: file.size,
-        url: "#",
-        storageKey: "",
-        sourceName: folder,
-        isOfficial: true,
-        isVerified: true,
-        folder,
-        pendingFile: file,
-      } satisfies EditableDocument
-    })
-
-    if (folder) setFolders((current) => current.includes(folder) ? current : [...current, folder])
-    setItems((current) => [...current, ...nextItems])
+  function addDocument(document: EditableDocument) {
+    if (document.folder) setFolders((current) => current.includes(document.folder) ? current : [...current, document.folder])
+    setItems((current) => [...current, document])
   }
 
   const rootItems = items.filter((item) => !item.folder)
@@ -402,7 +497,7 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
           <HugeiconsIcon icon={FolderIcon} className="size-4" />
           Buat Folder
         </Button>
-        <UploadDocumentDialog folder="" title="Tambah dokumen" trigger={<Button type="button" variant="outline"><HugeiconsIcon icon={PlusSignIcon} className="size-4" />Upload File</Button>} onFiles={addFiles} />
+        <AddDocumentDialog folder="" title="Tambah dokumen" year={year} trigger={<Button type="button" variant="outline"><HugeiconsIcon icon={PlusSignIcon} className="size-4" />Tambah Link</Button>} onAdd={addDocument} />
       </div>
       {folders.filter((folder) => !folder.includes("/")).map((folder) => {
         const folderItems = items.filter((item) => item.folder === folder)
@@ -437,7 +532,7 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-              <UploadDocumentDialog folder={folder} title={`Tambah dokumen ke ${folder}`} trigger={<Button type="button" size="icon-sm" variant="outline" onClick={(event) => event.stopPropagation()} aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onFiles={addFiles} />
+              <AddDocumentDialog folder={folder} title={`Tambah dokumen ke ${folder}`} year={year} trigger={<Button type="button" size="icon-sm" variant="outline" onClick={(event) => event.stopPropagation()} aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onAdd={addDocument} />
               <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
             </summary>
             <div className="mt-1 grid gap-1 pl-4">
@@ -465,7 +560,7 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
-                  <UploadDocumentDialog folder={childFolder} title={`Tambah dokumen ke ${childFolder.split("/").at(-1)}`} trigger={<Button type="button" size="icon-sm" variant="outline" aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onFiles={addFiles} />
+                  <AddDocumentDialog folder={childFolder} title={`Tambah dokumen ke ${childFolder.split("/").at(-1)}`} year={year} trigger={<Button type="button" size="icon-sm" variant="outline" aria-label="Tambah dokumen"><HugeiconsIcon icon={PlusSignIcon} className="size-4" /></Button>} onAdd={addDocument} />
                 </div>
               ))}
               {folderItems.map((item) => (
@@ -474,17 +569,11 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
                     <HugeiconsIcon icon={documentIcon(item.fileType)} strokeWidth={2} className="size-5" />
                   </span>
                   <span className="grid min-w-0 flex-1 gap-1">
-                    {editingDocumentId === item.id ? (
-                      <Input defaultValue={item.name} onChange={(event) => setItems((current) => current.map((document) => document.id === item.id ? { ...document, name: event.target.value, url: `/api/files?key=lomba-bergengsi/${year}/${slugify(event.target.value)}` } : document))} />
-                    ) : (
-                      <span className="truncate text-sm">{item.name}</span>
-                    )}
-                    <span className="text-xs text-muted-foreground">{item.fileType ?? "File"} · {fileSizeLabel(item.fileSize)}</span>
+                    <span className="truncate text-sm">{item.name}</span>
+                    <span className="text-xs text-muted-foreground">{item.fileType ?? "Link"}</span>
                   </span>
                   <div className="flex shrink-0 gap-2">
-                    <Button type="button" size="icon-sm" variant="outline" onClick={() => setEditingDocumentId(editingDocumentId === item.id ? null : item.id)} aria-label="Edit dokumen">
-                      <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
-                    </Button>
+                    <EditDocumentDialog item={item} trigger={<Button type="button" size="icon-sm" variant="outline" aria-label="Edit dokumen"><HugeiconsIcon icon={PencilEdit02Icon} className="size-4" /></Button>} onSave={(nextItem) => setItems((current) => current.map((document) => document.id === item.id ? nextItem : document))} />
                     <Button type="button" size="icon-sm" variant="destructive" onClick={() => deleteDocument(item)} aria-label="Hapus dokumen">
                       <HugeiconsIcon icon={Delete02Icon} className="size-4" />
                     </Button>
@@ -501,18 +590,12 @@ function DocumentsEditor({ documents, folders: initialFolders, year, action }: {
             <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <HugeiconsIcon icon={documentIcon(item.fileType)} strokeWidth={2} className="size-5" />
             </span>
-            <span className="grid min-w-0 flex-1 gap-1">
-              {editingDocumentId === item.id ? (
-                <Input defaultValue={item.name} onChange={(event) => setItems((current) => current.map((document) => document.id === item.id ? { ...document, name: event.target.value, url: `/api/files?key=lomba-bergengsi/${year}/${slugify(event.target.value)}` } : document))} />
-              ) : (
+              <span className="grid min-w-0 flex-1 gap-1">
                 <span className="truncate text-sm">{item.name}</span>
-              )}
-              <span className="text-xs text-muted-foreground">{item.fileType ?? "File"} · {fileSizeLabel(item.fileSize)}</span>
-            </span>
+                <span className="text-xs text-muted-foreground">{item.fileType ?? "Link"}</span>
+              </span>
             <div className="flex shrink-0 gap-2">
-              <Button type="button" size="icon-sm" variant="outline" onClick={() => setEditingDocumentId(editingDocumentId === item.id ? null : item.id)} aria-label="Edit dokumen">
-                <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" />
-              </Button>
+              <EditDocumentDialog item={item} trigger={<Button type="button" size="icon-sm" variant="outline" aria-label="Edit dokumen"><HugeiconsIcon icon={PencilEdit02Icon} className="size-4" /></Button>} onSave={(nextItem) => setItems((current) => current.map((document) => document.id === item.id ? nextItem : document))} />
               <Button type="button" size="icon-sm" variant="destructive" onClick={() => deleteDocument(item)} aria-label="Hapus dokumen">
                 <HugeiconsIcon icon={Delete02Icon} className="size-4" />
               </Button>
@@ -645,11 +728,13 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
   const [copySourceYear, setCopySourceYear] = useState(initialYear)
   const [heroName, setHeroName] = useState(initialProgram.name)
   const [heroWebsite, setHeroWebsite] = useState(initialProgram.officialWebsite ?? "")
-  const [logoPreview, setLogoPreview] = useState<string | undefined>(initialProgram.logoUrl)
-  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreviews, setLogoPreviews] = useState<Record<number, string | undefined>>(() => Object.fromEntries(initialProgram.years.map((item) => [item.year, item.logoUrl ?? initialProgram.logoUrl])))
+  const [logoFiles, setLogoFiles] = useState<Record<number, File | null>>({})
   const [heroBadges, setHeroBadges] = useState(() => initialProgram.badges ?? [])
   const [heroPublished, setHeroPublished] = useState(initialProgram.isPublished ?? true)
   const year = useMemo(() => program.years.find((item) => item.year === initialYear) ?? program.years[0], [program, initialYear])
+  const logoPreview = logoPreviews[year.year]
+  const logoFile = logoFiles[year.year]
 
   async function persistYears(years: CompetitionYear[], activeYear: number, availableYears: number[]) {
     setIsSaving(true)
@@ -704,7 +789,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
 
   async function saveHero(formData: FormData) {
     setIsSaving(true)
-    const oldLogoKey = program.logoStorageKey ?? storageKeyFromFileUrl(program.logoUrl) ?? undefined
+    const oldLogoKey = year.logoStorageKey ?? storageKeyFromFileUrl(year.logoUrl) ?? undefined
     const name = String(formData.get("name") ?? program.name)
     const nextSlug = slugify(name) || program.slug
     const isPublished = formData.get("isPublished") === "true"
@@ -717,6 +802,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
         logoFormData.set("file", logoFile)
         logoFormData.set("id", program.id)
         logoFormData.set("slug", nextSlug)
+        logoFormData.set("year", String(year.year))
         logoFormData.set("purpose", "logo")
         const uploadResponse = await fetch(prestigiousFilesPath, { method: "POST", body: logoFormData })
         const uploaded = await uploadResponse.json() as { key?: string; url?: string }
@@ -727,6 +813,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       }
 
       const logoStorageKey = logoUrl ? newLogoKey ?? oldLogoKey : undefined
+      const nextYears = program.years.map((item) => item.year === year.year ? { ...item, logoUrl: logoUrl ?? undefined, logoStorageKey } : item)
       const response = await fetch("/api/admin/prestigious-competitions", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -734,15 +821,15 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
           id: program.id,
           name,
           slug: nextSlug,
-          logoUrl,
+          logoUrl: program.logoUrl ?? null,
           isPublished,
           payload: {
             description: formData.get("description"),
             officialWebsite: formData.get("officialWebsite"),
-            logoStorageKey,
+            logoStorageKey: program.logoStorageKey,
             badges: formData.getAll("badge").map(String).filter(Boolean),
-            year,
-            years: program.years,
+            year: nextYears.find((item) => item.year === year.year),
+            years: nextYears,
             activeYear: year.year,
             availableYears: program.availableYears,
           },
@@ -753,12 +840,12 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       if (oldLogoKey && oldLogoKey !== logoStorageKey) await deleteStoredFile(oldLogoKey)
 
       const badges = formData.getAll("badge").map(String).filter(Boolean)
-      setProgram((current) => ({ ...current, name, slug: nextSlug, description: String(formData.get("description") ?? current.description), logoUrl: logoUrl ?? undefined, logoStorageKey, officialWebsite: String(formData.get("officialWebsite") ?? current.officialWebsite), badges }))
+      setProgram((current) => ({ ...current, name, slug: nextSlug, description: String(formData.get("description") ?? current.description), years: nextYears, officialWebsite: String(formData.get("officialWebsite") ?? current.officialWebsite), badges }))
       if (nextSlug !== program.slug) router.replace(`/lomba-bergengsi/${nextSlug}${window.location.search}`)
       setHeroName(name)
       setHeroWebsite(String(formData.get("officialWebsite") ?? ""))
-      setLogoPreview(logoUrl ?? undefined)
-      setLogoFile(null)
+      setLogoPreviews((current) => ({ ...current, [year.year]: logoUrl ?? undefined }))
+      setLogoFiles((current) => ({ ...current, [year.year]: null }))
       setHeroBadges(badges)
       setHeroPublished(isPublished)
       toast.success("Hero disimpan")
@@ -773,26 +860,13 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
 
   async function saveDocuments(folders: string[], items: EditableDocument[]) {
     setIsSaving(true)
-    const uploadedKeys: string[] = []
 
     try {
-      const documents = await Promise.all(items.map(async ({ pendingFile, ...item }) => {
-        if (!pendingFile) return item
-
-        const formData = new FormData()
-        formData.set("file", pendingFile)
-        formData.set("id", program.id)
-        formData.set("slug", program.slug)
-        formData.set("year", String(year.year))
-        formData.set("folder", item.folder)
-        const response = await fetch(prestigiousFilesPath, { method: "POST", body: formData })
-        const uploaded = await response.json() as { key?: string; url?: string; fileType?: string; fileSize?: number }
-
-        if (!response.ok || !uploaded.key) throw new Error("Failed to upload document")
-        uploadedKeys.push(uploaded.key)
-
-        return { ...item, storageKey: uploaded.key, url: uploaded.url ?? "#", fileType: uploaded.fileType ?? item.fileType, fileSize: uploaded.fileSize ?? item.fileSize }
-      }))
+      const documents = items.map((item) => {
+        const document = { ...item }
+        delete document.storageKey
+        return document
+      })
       const years = program.years.map((item) => item.year === year.year ? { ...item, folders, documents } : item)
       const response = await fetch("/api/admin/prestigious-competitions", {
         method: "PUT",
@@ -815,7 +889,6 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
       setProgram((current) => ({ ...current, years }))
       setEditing(null)
     } catch (error) {
-      await Promise.allSettled(uploadedKeys.map((key) => deleteStoredFile(key)))
       toast.error("Gagal menyimpan dokumen")
       throw error
     } finally {
@@ -891,11 +964,11 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
             <div className="min-h-0 flex-1 overflow-y-auto pr-2">
               <DialogHeader className="mb-4">
                 <DialogTitle>Edit hero section</DialogTitle>
-                <DialogDescription>Ubah teks hero dan logo lomba.</DialogDescription>
+                <DialogDescription>Ubah teks hero dan logo lomba untuk tahun aktif.</DialogDescription>
               </DialogHeader>
               <form id="hero-form" className="grid gap-4 md:grid-cols-[20rem_1fr]" action={saveHero}>
                 <div className="grid gap-4 md:order-first">
-                  <Field label="Logo">
+                  <Field label={`Logo ${year.year}`}>
                     <div className="grid gap-3">
                       <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl border bg-muted bg-contain bg-center bg-no-repeat p-3 text-2xl font-semibold" style={logoPreview ? { backgroundImage: `url(${logoPreview})` } : undefined}>
                         {!logoPreview && (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
@@ -903,12 +976,12 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
                       <input key={logoPreview ? "hero-logo-filled" : "hero-logo-empty"} id="hero-logo-upload" type="file" accept="image/*" className="sr-only" onChange={(event) => {
                         const file = event.target.files?.[0]
                         if (!file) return
-                        setLogoFile(file)
-                        setLogoPreview(URL.createObjectURL(file))
+                        setLogoFiles((current) => ({ ...current, [year.year]: file }))
+                        setLogoPreviews((current) => ({ ...current, [year.year]: URL.createObjectURL(file) }))
                       }} />
                       {logoPreview ? (
                         <div className="flex gap-2">
-                          <Button type="button" variant="destructive" onClick={() => { setLogoPreview(undefined); setLogoFile(null) }}>Hapus Foto</Button>
+                          <Button type="button" variant="destructive" onClick={() => { setLogoPreviews((current) => ({ ...current, [year.year]: undefined })); setLogoFiles((current) => ({ ...current, [year.year]: null })) }}>Hapus Foto</Button>
                           <label htmlFor="hero-logo-upload" className={buttonVariants({ variant: "outline" })}>Ganti Foto</label>
                         </div>
                       ) : (

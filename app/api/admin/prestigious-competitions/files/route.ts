@@ -2,7 +2,7 @@ import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import { NextRequest, NextResponse } from "next/server"
 
 import { requireAdmin } from "@/lib/auth-utils"
-import { r2, r2Bucket } from "@/lib/r2"
+import { r2, r2Bucket, r2FileUrl } from "@/lib/r2"
 
 function slugify(value: string) {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "file"
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const documentSlug = slugify(file.name.replace(/\.[^/.]+$/, ""))
   const key = purpose === "logo"
-    ? `prestigious-competitions/${storageId}/hero/logo-${crypto.randomUUID().slice(0, 8)}.${extension(file)}`
+    ? `prestigious-competitions/${storageId}/${year}/logo-${crypto.randomUUID().slice(0, 8)}.${extension(file)}`
     : `prestigious-competitions/${storageId}/${year}/documents/${folder ? `${folder}/` : ""}${documentSlug}-${crypto.randomUUID().slice(0, 8)}.${extension(file)}`
 
   await r2.send(new PutObjectCommand({
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     key,
-    url: `/api/files?key=${encodeURIComponent(key)}`,
+    url: r2FileUrl(key),
     fileType: extension(file).toUpperCase(),
     fileSize: file.size,
   })

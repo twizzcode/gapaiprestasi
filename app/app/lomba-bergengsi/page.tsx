@@ -112,7 +112,7 @@ export default async function Page({ searchParams }: PageProps) {
             ))}
           </ToggleGroup>
         </div>
-        <PrestigiousCompetitionTable rows={pageRows} emptyText="Tidak ada lomba yang cocok." linked />
+        <PrestigiousCompetitionTable rows={pageRows} emptyText="Tidak ada lomba yang cocok." linked interactiveStars />
       </div>
 
       <PrestigiousPagination page={currentPage} totalPages={totalPages} href={(pageNumber) => getPageHref(pageNumber, query, sort, participant)} />

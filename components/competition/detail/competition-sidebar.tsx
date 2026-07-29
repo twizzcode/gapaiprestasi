@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight01Icon, ArrowUpRight01Icon, DocIcon, Download01Icon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PptIcon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, ArrowUpRight01Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PptIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 
@@ -15,7 +15,6 @@ import {
 import type { ReactNode } from "react"
 
 import type { CompetitionYear } from "@/lib/competition/detail/types"
-import { fileSizeLabel } from "./competition-utils"
 
 type Props = {
   years: number[]
@@ -49,17 +48,12 @@ function CompetitionSidebarContent({ year }: Props) {
           </span>
           <span className="grid min-w-0 flex-1 gap-1">
             <span className="truncate text-sm">{document.name}</span>
-            <span className="text-xs text-muted-foreground">{document.fileType ?? "File"} · {fileSizeLabel(document.fileSize)}</span>
+            <span className="text-xs text-muted-foreground">{document.fileType ?? "Link"}</span>
           </span>
         </Link>
-        <div className="flex shrink-0 gap-2">
-          <Link href={document.url} target="_blank" rel="noreferrer" className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Buka dokumen">
-            <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-          </Link>
-          <a href={document.url} download className="flex size-8 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Unduh dokumen">
-            <HugeiconsIcon icon={Download01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
-          </a>
-        </div>
+        <Link href={document.url} target="_blank" rel="noreferrer" className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-card hover:bg-muted" aria-label="Buka dokumen">
+          <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} className="size-4 text-muted-foreground" />
+        </Link>
       </div>
     </SidebarMenuItem>
   )
