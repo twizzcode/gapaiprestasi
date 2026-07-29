@@ -5,7 +5,7 @@ import { competition } from "@/db/schema"
 import { requireAuth } from "@/lib/auth-utils"
 import { maxCompetitionPosterFiles, maxCompetitionPosterTotalSize } from "@/lib/competition/upload"
 import { competitionPriceRange, formatCompetitionDate } from "@/lib/competition/utils"
-import { r2, r2Bucket } from "@/lib/r2"
+import { r2, r2Bucket, r2FileUrl } from "@/lib/r2"
 import { desc, eq } from "drizzle-orm"
 
 export async function GET() {
@@ -52,7 +52,7 @@ async function uploadFile(file: File, key: string) {
     })
   )
 
-  return `/api/files?key=${encodeURIComponent(key)}`
+  return r2FileUrl(key)
 }
 
 function slugify(value: string) {
@@ -79,13 +79,13 @@ export async function POST(request: NextRequest) {
     const name = String(formData.get("eventTitle") || "")
     const organizer = String(formData.get("organizerName") || "")
     const categories = formString(formData, "category").split(", ").filter(Boolean)
-    const deadlineValue = String(formData.get("registrationEnd-1") || "")
-    const waveNumbers = Array.from(new Set(Array.from(formData.keys()).map((key) => key.match(/^registrationStart-(\d+)$/)?.[1]).filter((value): value is string => Boolean(value))))
+    const waveNumbers = Array.from(new Set(Array.from(formData.keys()).map((key) => key.match(/^registrationStart-(\d+)$/)?.[1]).filter((value): value is string => Boolean(value)))).sort((a, b) => Number(a) - Number(b))
     const registrationWaves = waveNumbers.map((wave) => ({
       start: formString(formData, `registrationStart-${wave}`),
       end: formString(formData, `registrationEnd-${wave}`),
       fees: Object.fromEntries(categories.map((category) => [category, formString(formData, `registrationFee-${wave}-${category}`)])),
     }))
+    const deadlineValue = registrationWaves.at(-1)?.end ?? ""
     const feeValues = registrationWaves.flatMap((wave) => Object.values(wave.fees).map(Number))
     const logo = formData.get("organizerLogo")
     const posters = formData.getAll("eventPoster").filter((file): file is File => file instanceof File && file.size > 0)

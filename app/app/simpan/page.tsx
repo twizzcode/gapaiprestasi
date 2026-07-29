@@ -2,23 +2,33 @@ import { desc, eq } from "drizzle-orm"
 import { redirect } from "next/navigation"
 
 import { db } from "@/db"
-import { competition, savedCompetition } from "@/db/schema"
+import { competition, prestigiousCompetition, savedCompetition, savedPrestigiousCompetition } from "@/db/schema"
 import { getSession } from "@/lib/auth-utils"
+import { rowToPrestigiousTableRow } from "@/lib/prestigious-competition-db"
 import { SimpanClient } from "./simpan-client"
 
 export default async function Page() {
   const session = await getSession()
   if (!session) redirect("/login")
 
-  const competitions = await db
-    .select({ item: competition })
-    .from(savedCompetition)
-    .innerJoin(competition, eq(savedCompetition.competitionId, competition.id))
-    .where(eq(savedCompetition.userId, session.user.id))
-    .orderBy(desc(savedCompetition.createdAt))
+  const [competitions, prestigiousCompetitions] = await Promise.all([
+    db
+      .select({ item: competition })
+      .from(savedCompetition)
+      .innerJoin(competition, eq(savedCompetition.competitionId, competition.id))
+      .where(eq(savedCompetition.userId, session.user.id))
+      .orderBy(desc(savedCompetition.createdAt)),
+    db
+      .select({ item: prestigiousCompetition })
+      .from(savedPrestigiousCompetition)
+      .innerJoin(prestigiousCompetition, eq(savedPrestigiousCompetition.competitionId, prestigiousCompetition.id))
+      .where(eq(savedPrestigiousCompetition.userId, session.user.id))
+      .orderBy(desc(savedPrestigiousCompetition.createdAt)),
+  ])
 
   return (
     <SimpanClient
+      initialPrestigiousCompetitions={prestigiousCompetitions.map(({ item }) => rowToPrestigiousTableRow(item))}
       initialCompetitions={competitions.map(({ item }) => {
         const payload = item.payload as Record<string, unknown> | null
 

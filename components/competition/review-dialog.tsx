@@ -1,7 +1,7 @@
 "use client"
 
 import {
-  BookOpen02Icon,
+  Book03Icon,
   Bookmark02Icon,
   Calendar02Icon,
   CopyCheckIcon,
@@ -14,7 +14,7 @@ import {
   Location01Icon,
   Location06Icon,
   MoneyBag02Icon,
-  Share01Icon,
+  SentIcon,
   TelegramIcon,
   TiktokIcon,
   UserGroupIcon,
@@ -139,12 +139,12 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
             </div>
             <div className="border-t pt-4"><Organizer image={competition.logoUrl ?? undefined} logoSize="size-10" organizer={competition.organizer} /></div>
             <div className="flex gap-2 border-t pt-4">
-              {competition.guideUrl && <a className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.guideUrl} rel="noreferrer" target="_blank"><HugeiconsIcon icon={BookOpen02Icon} className="size-4" />Buku Panduan</a>}
+              {competition.guideUrl && <a className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.guideUrl} rel="noreferrer" target="_blank"><HugeiconsIcon icon={Book03Icon} className="size-4" />Buku Panduan</a>}
               <Button aria-pressed={saved} aria-label="Simpan lomba" className="aspect-square h-10 p-0 data-[pressed=true]:bg-background data-[pressed=true]:text-foreground" data-pressed={saved} onClick={onSave} type="button" variant="outline"><HugeiconsIcon icon={Bookmark02Icon} className={`size-4 ${saved ? "fill-current" : ""}`} /></Button>
               <Button aria-label="Bagikan lomba" className="aspect-square h-10 p-0" onClick={() => {
                 setCopied(false)
                 setShareOpen(true)
-              }} type="button" variant="outline"><HugeiconsIcon icon={Share01Icon} className="size-4" /></Button>
+              }} type="button" variant="outline"><HugeiconsIcon icon={SentIcon} className="size-4" /></Button>
             </div>
             <p className="text-sm leading-6 text-muted-foreground">{competition.description}</p>
             <div className="rounded-xl border bg-background p-4 text-center">
@@ -182,10 +182,9 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
                 </a>
               ))}
             </div>
-            <p className="mt-6 text-center text-sm text-muted-foreground">Atau salin tautan</p>
-            <button className="mt-3 flex h-10 w-full items-center justify-between gap-3 rounded-lg bg-muted px-3 text-sm" onClick={copyShareUrl} type="button">
-              <span className="truncate">{shareUrl}</span>
-              <HugeiconsIcon icon={copied ? CopyCheckIcon : CopyIcon} className="size-4 shrink-0" />
+            <button className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={copyShareUrl} type="button">
+              <HugeiconsIcon icon={copied ? CopyCheckIcon : CopyIcon} className="size-4" />
+              {copied ? "Link disalin" : "Salin link"}
             </button>
 
           </div>

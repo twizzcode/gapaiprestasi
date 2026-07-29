@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { CompetitionCard } from "@/components/competition/card"
+import { CompetitionReviewDialog } from "@/components/competition/review-dialog"
 import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
@@ -27,6 +28,20 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { pageNumbers } from "@/lib/competition/utils"
 
 const pageSize = 20
+const monthNumbers = new Map([
+  ["januari", 0],
+  ["februari", 1],
+  ["maret", 2],
+  ["april", 3],
+  ["mei", 4],
+  ["juni", 5],
+  ["juli", 6],
+  ["agustus", 7],
+  ["september", 8],
+  ["oktober", 9],
+  ["november", 10],
+  ["desember", 11],
+])
 
 type Competition = {
   name: string
@@ -59,6 +74,30 @@ type Competition = {
 const participants = ["Mahasiswa", "SMA", "SMP", "SD"]
 const fees = ["Gratis & Berbayar", "Gratis", "Berbayar"]
 const locations = ["Online & Offline", "Online", "Offline"]
+
+function parseDeadline(value: string) {
+  const isoMatch = value.match(/(\d{4})-(\d{2})-(\d{2})/)
+  if (isoMatch) return Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]))
+
+  const match = value.toLowerCase().match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+(\d{4})/)
+  if (!match) return undefined
+
+  return Date.UTC(Number(match[3]), monthNumbers.get(match[2]) ?? 0, Number(match[1]))
+}
+
+function competitionDeadline(competition: Competition) {
+  const lastWaveEnd = competition.registrationWaves?.at(-1)?.end
+  return lastWaveEnd ? new Date(lastWaveEnd).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : competition.deadline
+}
+
+function isBeforeOrOnDeadline(value: string) {
+  const today = new Date()
+  const todayTimestamp = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  const deadline = parseDeadline(value)
+
+  return !deadline || todayTimestamp <= deadline
+}
+
 function DropdownFilter({
   label,
   options,
@@ -279,13 +318,15 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
     const matchesLocation =
       selectedLocation === locations[0] ||
       selectedLocation === competition.location
+    const isActive = isBeforeOrOnDeadline(competitionDeadline(competition))
 
     return (
       matchesSearch &&
       matchesCategory &&
       matchesParticipant &&
       matchesFee &&
-      matchesLocation
+      matchesLocation &&
+      isActive
     )
   }), [competitions, normalizedSearch, selectedCategories, selectedFee, selectedLocation, selectedParticipants])
   const totalPages = Math.max(
@@ -371,6 +412,17 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
         {pageCompetitions.map((competition) => (
               <CompetitionCard
                 competition={competition}
+                dialog={(
+                  <CompetitionReviewDialog
+                    competition={{
+                      ...competition,
+                      logoUrl: competition.organizerImage,
+                      posterUrl: competition.image,
+                    }}
+                    liked={likedSlugs.has(competition.slug)}
+                    onLike={() => trackLike(competition.slug)}
+                  />
+                )}
                 key={competition.slug}
                 liked={likedSlugs.has(competition.slug)}
                 onLike={() => trackLike(competition.slug)}
