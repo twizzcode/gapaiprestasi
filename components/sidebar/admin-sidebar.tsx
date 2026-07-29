@@ -1,13 +1,17 @@
 "use client"
 
-import { FavouriteIcon, Award01Icon, Home01Icon } from "@hugeicons/core-free-icons"
+import { FavouriteIcon, Award01Icon, Home01Icon, ComputerTerminalIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { NavSecondary } from "@/components/sidebar/nav-secondary"
+import { NavUser } from "@/components/sidebar/nav-user"
+
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -17,6 +21,14 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
+
+const data = {
+  user: {
+    name: "Umum",
+    email: "m@example.com",
+    avatar: "/avatars/shadcn.jpg",
+  },
+}
 
 const items = [
   {
@@ -37,6 +49,20 @@ const items = [
     icon: FavouriteIcon,
     description: "Kelola unggulan",
   },
+  {
+    title: "Beasiswa",
+    url: "/admin/beasiswa",
+    icon: ComputerTerminalIcon,
+    description: "Kelola beasiswa",
+  },
+]
+
+const secondaryItems = [
+  {
+    title: "Anggota",
+    url: "/admin/anggota",
+    icon: <HugeiconsIcon icon={ComputerTerminalIcon} strokeWidth={2} />,
+  },
 ]
 
 export function AdminSidebar() {
@@ -47,7 +73,7 @@ export function AdminSidebar() {
       <SidebarHeader className="p-0 md:hidden">
         <div className="flex min-h-(--header-height) items-center border-b px-4 py-2">
           <div className="grid leading-tight">
-            <span className="font-semibold">Gerbang Prestasi</span>
+            <span className="font-semibold">Gapai Prestasi</span>
             <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
           </div>
         </div>
@@ -78,7 +104,11 @@ export function AdminSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        <NavSecondary items={secondaryItems} className="mt-auto" />
       </SidebarContent>
+      <SidebarFooter>
+        <NavUser user={data.user} />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )

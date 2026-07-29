@@ -40,12 +40,13 @@ export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: 
       label: breadcrumbLabels[segment] ?? segment,
     }))
   const showAddCompetition = canAddCompetition && pathname === "/lomba"
+  const showSaved = pathname !== "/simpan"
 
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
       <div className="hidden h-(--header-height) w-(--sidebar-width) shrink-0 items-center border-r bg-sidebar px-4 md:flex">
         <div className="grid leading-tight">
-          <span className="font-semibold">Gerbang Prestasi</span>
+          <span className="font-semibold">Gapai Prestasi</span>
           <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
         </div>
       </div>
@@ -91,16 +92,16 @@ export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: 
           </BreadcrumbList>
         </Breadcrumb>
         <div className="ml-auto" />
+        {showSaved && (
+          <Button nativeButton={false} render={<Link href="/simpan" />} size="sm" variant="outline">
+            <HugeiconsIcon icon={Bookmark02Icon} className="size-4" />
+            Simpan
+          </Button>
+        )}
         {showAddCompetition && (
-          <>
-            <Button nativeButton={false} render={<Link href="/simpan" />} size="sm" variant="outline">
-              <HugeiconsIcon icon={Bookmark02Icon} className="size-4" />
-              Simpan
-            </Button>
-            <Button nativeButton={false} render={<Link href="/lomba/tambah" />} size="sm">
-              Tambah Lomba
-            </Button>
-          </>
+          <Button nativeButton={false} render={<a href="/lomba/tambah" />} size="sm">
+            Tambah Lomba
+          </Button>
         )}
       </div>
     </header>

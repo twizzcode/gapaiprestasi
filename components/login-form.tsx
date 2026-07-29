@@ -29,7 +29,7 @@ export function LoginForm({
 }: React.ComponentProps<"div">) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const callbackURL = searchParams.get("callbackURL") ?? process.env.NEXT_PUBLIC_APP_URL ?? "/"
+  const callbackURL = searchParams.get("callbackURL") ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://app.lvh.me:3000"
   const [email, setEmail] = useState("")
   const [otp, setOtp] = useState("")
   const [sent, setSent] = useState(false)
@@ -116,7 +116,7 @@ export function LoginForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Masuk ke Gerbang Prestasi</CardTitle>
+          <CardTitle className="text-xl">Masuk ke Gapai Prestasi</CardTitle>
           <CardDescription>
             Masuk atau daftar memakai Google atau kode email.
           </CardDescription>

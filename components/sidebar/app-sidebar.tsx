@@ -3,7 +3,6 @@
 import * as React from "react"
 
 import { NavMain } from "@/components/sidebar/nav-main"
-import { NavProjects } from "@/components/sidebar/nav-projects"
 import { NavSecondary } from "@/components/sidebar/nav-secondary"
 import { NavUser } from "@/components/sidebar/nav-user"
 import { TeamSwitcher, type SchoolLevel } from "@/components/sidebar/team-switcher"
@@ -14,7 +13,7 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Settings05Icon, ChartRingIcon, SentIcon, CropIcon, PieChartIcon, MapsIcon, Clock01Icon, Bookmark02Icon } from "@hugeicons/core-free-icons"
+import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Clock01Icon } from "@hugeicons/core-free-icons"
 
 const data = {
   user: {
@@ -24,8 +23,13 @@ const data = {
   },
   schoolLevels: [
     {
+      name: "Umum",
+      logo: "/icon/umum.webp",
+      description: "Semua jenjang",
+    },
+    {
       name: "Mahasiswa",
-      logo: "/icon/sd.webp",
+      logo: "/icon/mahasiswa.webp",
       description: "Perguruan tinggi",
     },
     {
@@ -72,73 +76,20 @@ const data = {
       ],
     },
     {
-      title: "Simpan",
-      url: "/simpan",
-      description: "Lomba tersimpan",
-      icon: (
-        <HugeiconsIcon icon={Bookmark02Icon} strokeWidth={2} />
-      ),
-    },
-    {
-      title: "Panduan",
-      url: "/panduan",
-      description: "Panduan belajar",
+      title: "Pelatihan",
+      url: "/pelatihan",
+      description: "Workshop, seminar, dan bootcamp",
       icon: (
         <HugeiconsIcon icon={BookOpen02Icon} strokeWidth={2} />
-      ),
-    },
-    {
-      title: "Pengaturan",
-      url: "/pengaturan",
-      description: "Atur preferensi",
-      icon: (
-        <HugeiconsIcon icon={Settings05Icon} strokeWidth={2} />
       ),
     },
   ],
   navSecondary: [
     {
-      title: "Support",
-      url: "#",
-      icon: (
-        <HugeiconsIcon icon={ChartRingIcon} strokeWidth={2} />
-      ),
-    },
-    {
-      title: "Feedback",
-      url: "#",
-      icon: (
-        <HugeiconsIcon icon={SentIcon} strokeWidth={2} />
-      ),
-    },
-    {
       title: "Changelog",
       url: "/changelog",
       icon: (
         <HugeiconsIcon icon={Clock01Icon} strokeWidth={2} />
-      ),
-    },
-  ],
-  projects: [
-    {
-      name: "Design Engineering",
-      url: "#",
-      icon: (
-        <HugeiconsIcon icon={CropIcon} strokeWidth={2} />
-      ),
-    },
-    {
-      name: "Sales & Marketing",
-      url: "#",
-      icon: (
-        <HugeiconsIcon icon={PieChartIcon} strokeWidth={2} />
-      ),
-    },
-    {
-      name: "Travel",
-      url: "#",
-      icon: (
-        <HugeiconsIcon icon={MapsIcon} strokeWidth={2} />
       ),
     },
   ],
@@ -159,7 +110,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader className="p-0">
         <div className="flex min-h-(--header-height) items-center border-b px-4 py-2 md:hidden">
           <div className="grid leading-tight">
-            <span className="font-semibold">Gerbang Prestasi</span>
+            <span className="font-semibold">Gapai Prestasi</span>
             <span className="text-xs text-muted-foreground">Awal dari setiap prestasimu</span>
           </div>
         </div>
@@ -173,7 +124,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} />
-        <NavProjects projects={data.projects} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>

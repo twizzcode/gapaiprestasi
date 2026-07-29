@@ -58,7 +58,7 @@ export function NavMain({
             return (
               <Collapsible
                 key={item.title}
-                open={openItems[item.title] ?? isActive}
+                open={openItems[item.title] ?? true}
                 onOpenChange={(open) =>
                   setOpenItems((items) => ({ ...items, [item.title]: open }))
                 }

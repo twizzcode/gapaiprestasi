@@ -1,42 +1,63 @@
-"use client"
-
 import Link from "next/link"
-import { authClient } from "@/lib/auth-client"
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { LandingFooter } from "@/components/landing-footer"
 
 export default function LandingPage() {
-  const { data: session, isPending } = authClient.useSession()
-  
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-background to-muted">
-      <div className="container mx-auto px-4 text-center">
-        <h1 className="mb-6 text-5xl font-bold">Gerbang Prestasi</h1>
-        <p className="mb-8 text-xl text-muted-foreground">
-          Platform untuk lomba dan beasiswa Indonesia
-        </p>
-        {isPending ? (
-          <p className="mb-4 text-sm text-muted-foreground">Mengecek session...</p>
-        ) : session?.user ? (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Login sebagai: {session.user.email}
-          </p>
-        ) : (
-          <p className="mb-4 text-sm text-muted-foreground">Belum login</p>
-        )}
-        <div className="flex gap-4 justify-center">
-          <Link
-            href="http://app.lvh.me:3000"
-            className="rounded-lg bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90"
-          >
-            Masuk ke Aplikasi
-          </Link>
-          <Link
-            href="#features"
-            className="rounded-lg border border-input bg-background px-6 py-3 hover:bg-accent"
-          >
-            Pelajari Lebih Lanjut
-          </Link>
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto min-h-screen max-w-6xl border-x border-border bg-[linear-gradient(to_right,hsl(var(--border))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border))_1px,transparent_1px)] bg-[size:3rem_3rem]">
+        <div className="min-h-screen bg-background/75">
+          <header className="fixed inset-x-0 top-0 z-50 mx-auto flex h-20 max-w-6xl items-center justify-between border-x border-b border-border bg-background/85 px-6 backdrop-blur sm:px-10">
+            <Link href="/" className="text-lg font-semibold tracking-tight">
+              gapaiprestasi.id
+            </Link>
+            <nav className="flex items-center gap-6 text-sm text-muted-foreground">
+              <Link href="/" className="text-foreground">
+                Home
+              </Link>
+              <Link href="/tentang-kami" className="hover:text-foreground hover:underline hover:underline-offset-4">
+                Tentang Kami
+              </Link>
+            </nav>
+          </header>
+
+          <section className="flex min-h-screen items-center border-b border-border px-6 py-28 sm:px-10">
+            <div className="w-full">
+              <div className="mb-8 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                <span className="bg-foreground px-2 py-1 text-xs font-medium text-background">Baru</span>
+                <span>Temukan peluang lomba dan beasiswa terbaru untuk pelajar indonesia.</span>
+              </div>
+              <h1 className="w-full text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+                Membangun generasi berprestasi untuk Indonesia yang lebih maju.
+              </h1>
+              <p className="mt-6 w-full text-base leading-7 text-muted-foreground sm:text-lg">
+                Pusat informasi peluang dan fitur akademik untuk membantu pelajar Indonesia menemukan kesempatan, mengembangkan potensi, dan mempersiapkan masa depan.
+              </p>
+              <p className="mt-4 w-full text-base leading-7 text-muted-foreground sm:text-lg">
+                Mulai perjalananmu bersama <strong className="font-semibold text-foreground">gapaiprestasi.id</strong> untuk pendidikan maju dan Indonesia melaju.
+              </p>
+              <div className="mt-10 flex flex-wrap gap-3">
+                <Link
+                  href="http://app.lvh.me:3000"
+                  className="inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+                >
+                  Mulai sekarang
+                  <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4" />
+                </Link>
+                <Link
+                  href="/tentang-kami"
+                  className="inline-flex items-center px-5 py-3 text-sm font-medium hover:underline hover:underline-offset-4"
+                >
+                  Tentang Kami
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          <LandingFooter />
         </div>
       </div>
-    </div>
+    </main>
   )
 }

@@ -48,7 +48,8 @@ export function NavUser({
 
   function signIn() {
     const callbackURL = window.location.origin
-    window.location.href = `http://lvh.me:3000/login?callbackURL=${encodeURIComponent(callbackURL)}`
+    const loginURL = process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? "http://lvh.me:3000"
+    window.location.href = `${loginURL}/login?callbackURL=${encodeURIComponent(callbackURL)}`
   }
 
   async function signOut() {
