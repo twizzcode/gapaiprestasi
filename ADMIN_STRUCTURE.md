@@ -10,9 +10,9 @@ Struktur admin panel untuk mengelola konten lomba dan lomba bergengsi.
 - App Site: `http://app.lvh.me:3000`
 
 ### Production
-- **Admin Panel**: `https://admin.gerbangprestasi.my.id`
-- Main Site: `https://gerbangprestasi.my.id`
-- App Site: `https://app.gerbangprestasi.my.id`
+- **Admin Panel**: `https://admin.gapaiprestasi.id`
+- Main Site: `https://gapaiprestasi.id`
+- App Site: `https://app.gapaiprestasi.id`
 
 ## Routes (di subdomain admin)
 

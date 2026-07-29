@@ -27,17 +27,19 @@ export interface Changelog1Props {
 
 export const defaultEntries: ChangelogEntry[] = [
   {
-    version: "Version 0.0.2",
-    date: "Unreleased",
-    title: "Competition platform improvements",
+    version: "Version 0.1.0-beta.0",
+    date: "Beta release",
+    title: "Competition and prestigious competition updates",
     description:
-      "Update pengembangan sebelum rilis stabil 1.0.0 untuk alur lomba, admin, API, dan database.",
+      "Update pengembangan sebelum rilis stabil 1.0.0 untuk alur lomba, lomba bergengsi, admin, API, dan database.",
     items: [
-      "Tambah halaman admin untuk mengelola lomba dan lomba bergengsi",
+      "Tambah dashboard admin untuk mengelola lomba dan lomba bergengsi",
+      "Tambah halaman detail, edit, loading state, tabel, dan tombol buat untuk lomba bergengsi",
+      "Tambah dukungan file, penyimpanan, dan data peserta untuk lomba bergengsi",
       "Tambah API kompetisi untuk view, save, like, upload file, dan review admin",
       "Tambah schema database untuk payload lomba, simpan lomba, dan engagement",
       "Perbaiki alur browse lomba dengan detail modal, halaman simpan, loading state, dan form submit",
-      "Rapikan navigasi, sidebar, detail kompetisi, dan dokumentasi internal",
+      "Rapikan struktur komponen detail kompetisi, navigasi, sidebar, dan dokumentasi internal",
     ],
   },
   {
@@ -45,7 +47,7 @@ export const defaultEntries: ChangelogEntry[] = [
     date: "Initial development",
     title: "Initial app foundation",
     description:
-      "Fondasi awal Gerbang Prestasi untuk eksplorasi lomba, beasiswa, panduan, dan detail kompetisi.",
+      "Fondasi awal Gapai Prestasi untuk eksplorasi lomba, beasiswa, panduan, dan detail kompetisi.",
     items: [
       "Tambah struktur route aplikasi utama",
       "Tambah layout dasar, sidebar, header, dan theme provider",
@@ -58,7 +60,7 @@ export const defaultEntries: ChangelogEntry[] = [
 
 const Changelog1 = ({
   title = "Changelog",
-  description = "Riwayat perubahan Gerbang Prestasi sebelum rilis stabil 1.0.0.",
+  description = "Riwayat perubahan Gapai Prestasi sebelum rilis stabil 1.0.0.",
   entries = defaultEntries,
   className,
 }: Changelog1Props) => {
