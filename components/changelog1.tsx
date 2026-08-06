@@ -27,6 +27,25 @@ export interface Changelog1Props {
 
 export const defaultEntries: ChangelogEntry[] = [
   {
+    version: "Version 0.1.0-beta.1",
+    date: "August 6, 2026",
+    title: "Security audit fixes and training feature",
+    description:
+      "Perbaikan keamanan hasil audit dan penambahan fitur pelatihan dengan guards admin, filter approved content, dan per-user interactions.",
+    items: [
+      "Perbaiki admin sidebar Dashboard link dari / ke /admin",
+      "Tambah requireAdmin() guards di semua admin server actions",
+      "Tambah filter approved content di public routes dan API",
+      "Implementasi per-user starring dengan auth guards untuk beasiswa dan lomba bergengsi",
+      "Perbaiki admin API error handling agar tidak swallow auth errors jadi 500",
+      "Tambah safe JSON parsing untuk localStorage starred state",
+      "Perbaiki persist sidebar document dan link edits untuk beasiswa",
+      "Tambah clamp pagination offset untuk prevent negative values",
+      "Preserve admin context di prestigious competition edit/create actions",
+      "Tambah fitur pelatihan lengkap dengan like, save, review, dan admin management",
+    ],
+  },
+  {
     version: "Version 0.1.0-beta.0",
     date: "Beta release",
     title: "Competition and prestigious competition updates",
