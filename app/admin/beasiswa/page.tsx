@@ -13,6 +13,7 @@ import { db } from "@/db"
 import { scholarship } from "@/db/schema"
 import { pageNumbers } from "@/lib/competition/utils"
 import { createBlankScholarshipValues, rowToScholarship } from "@/lib/scholarship-db"
+import { requireAdmin } from "@/lib/auth-utils"
 import { CreateScholarshipButton } from "./create-scholarship-button"
 import { DeleteScholarshipButton } from "./delete-scholarship-button"
 
@@ -33,6 +34,8 @@ const typeOptions = [
 async function createBlankScholarship() {
   "use server"
 
+  await requireAdmin()
+
   await db.insert(scholarship).values(createBlankScholarshipValues())
 
   revalidatePath("/beasiswa")
@@ -41,6 +44,8 @@ async function createBlankScholarship() {
 
 async function deleteScholarship(formData: FormData) {
   "use server"
+
+  await requireAdmin()
 
   const slug = String(formData.get("slug") ?? "")
   if (!slug) return

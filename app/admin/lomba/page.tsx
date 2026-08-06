@@ -5,6 +5,8 @@ import Link from "next/link"
 import { db } from "@/db"
 import { competition } from "@/db/schema"
 import { r2, r2Bucket } from "@/lib/r2"
+import { storageFileUrl, storageFileUrls } from "@/lib/storage-server"
+import { storageKeyFromFileUrl } from "@/lib/storage"
 import { count, desc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { Badge } from "@/components/ui/badge"
@@ -18,6 +20,7 @@ import {
 } from "@/components/ui/pagination"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { pageNumbers } from "@/lib/competition/utils"
+import { requireAdmin } from "@/lib/auth-utils"
 import { ApproveCompetitionButton, DeleteCompetitionButton, UnpublishCompetitionButton } from "./delete-competition-button"
 import {
   Table,
@@ -40,18 +43,15 @@ function revalidateCompetitionPages() {
   revalidatePath("/admin/lomba")
 }
 
-function storageKey(value: string | null) {
-  if (!value?.startsWith("/api/files?")) return null
-  return new URLSearchParams(value.split("?")[1]).get("key")
-}
-
 async function deleteCompetition(formData: FormData) {
   "use server"
 
+  await requireAdmin()
+
   const id = String(formData.get("id"))
   const [item] = await db.select().from(competition).where(eq(competition.id, id))
-  const urls = [item?.logoUrl, item?.posterUrl, ...(item?.posterUrls ?? [])]
-  const keys = Array.from(new Set(urls.map((url) => storageKey(url ?? null)).filter((key): key is string => Boolean(key))))
+  const urls = [item?.logoUrl, ...(item?.posterUrls ?? [])]
+  const keys = Array.from(new Set(urls.map((url) => storageKeyFromFileUrl(url ?? null)).filter((key): key is string => Boolean(key))))
 
   await Promise.allSettled(keys.map((Key) => r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key }))))
 
@@ -62,6 +62,8 @@ async function deleteCompetition(formData: FormData) {
 async function approveCompetition(formData: FormData) {
   "use server"
 
+  await requireAdmin()
+
   const id = String(formData.get("id"))
   await db.update(competition).set({ reviewStatus: "approved", reviewedAt: new Date(), updatedAt: new Date() }).where(eq(competition.id, id))
   revalidateCompetitionPages()
@@ -69,6 +71,8 @@ async function approveCompetition(formData: FormData) {
 
 async function unpublishCompetition(formData: FormData) {
   "use server"
+
+  await requireAdmin()
 
   const id = String(formData.get("id"))
   await db.update(competition).set({ reviewStatus: "pending", reviewedAt: null, updatedAt: new Date() }).where(eq(competition.id, id))
@@ -82,6 +86,12 @@ function AdminCompetitionRow({ comp }: { comp: Competition }) {
   const unpublishFormId = `unpublish-${comp.id}`
   const deleteFormId = `delete-${comp.id}`
 
+  const previewCompetition = {
+    ...comp,
+    logoUrl: storageFileUrl(comp.logoUrl),
+    posterUrls: storageFileUrls(comp.posterUrls),
+  }
+
   return (
     <TableRow>
       <Dialog>
@@ -94,7 +104,7 @@ function AdminCompetitionRow({ comp }: { comp: Competition }) {
         </DialogTrigger>
         <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.views}</DialogTrigger>
         <DialogTrigger nativeButton={false} render={<TableCell className="cursor-pointer" />}>{comp.likes}</DialogTrigger>
-        <CompetitionReviewDialog competition={comp} />
+        <CompetitionReviewDialog competition={previewCompetition} />
       </Dialog>
       <TableCell className="text-right">
         <div className="flex justify-end gap-2">

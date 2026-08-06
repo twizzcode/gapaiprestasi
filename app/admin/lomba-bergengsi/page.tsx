@@ -15,7 +15,7 @@ import { PrestigiousPagination } from "@/components/competition/prestigious/pagi
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { createBlankPrestigiousCompetitionValues, getPrestigiousCompetitionAdminPage, rowToCompetitionProgram, rowToPrestigiousTableRow, type PrestigiousPublishedFilter } from "@/lib/prestigious-competition-db"
 import { r2, r2Bucket } from "@/lib/r2"
-import { storageKeyFromFileUrl } from "@/lib/storage"
+import { requireAdmin } from "@/lib/auth-utils"
 import { DeleteCompetitionButton } from "../lomba/delete-competition-button"
 import { CreatePrestigiousCompetitionButton } from "./create-prestigious-competition-button"
 
@@ -47,15 +47,17 @@ function pageHref(page: number, query: string, status: string, published: string
 async function deletePrestigiousCompetition(formData: FormData) {
   "use server"
 
+  await requireAdmin()
+
   const id = String(formData.get("id") ?? "")
   const [row] = await db.select().from(prestigiousCompetition).where(eq(prestigiousCompetition.id, id))
   if (!row) return
 
   const program = rowToCompetitionProgram(row)
   const keys = new Set<string>()
-  const logoKey = program.logoStorageKey ?? storageKeyFromFileUrl(row.logoUrl)
-  if (logoKey) keys.add(logoKey)
+  if (program.logoStorageKey) keys.add(program.logoStorageKey)
   for (const year of program.years) {
+    if (year.logoStorageKey) keys.add(year.logoStorageKey)
     for (const document of year.documents) {
       if ("storageKey" in document && typeof document.storageKey === "string") keys.add(document.storageKey)
     }
@@ -70,6 +72,8 @@ async function deletePrestigiousCompetition(formData: FormData) {
 
 async function createBlankPrestigiousCompetition() {
   "use server"
+
+  await requireAdmin()
 
   await db.insert(prestigiousCompetition).values(createBlankPrestigiousCompetitionValues())
 
@@ -134,7 +138,7 @@ export default async function AdminPrestigiousPage({ searchParams }: { searchPar
 
           return (
             <div className="flex justify-center gap-2">
-              <Button nativeButton={false} render={<Link href={`/lomba-bergengsi/${row.slug}`} />} size="icon-xs" variant="outline" aria-label="Edit lomba">
+              <Button nativeButton={false} render={<Link href={`/admin/lomba-bergengsi/${row.slug}`} />} size="icon-xs" variant="outline" aria-label="Edit lomba">
                 <HugeiconsIcon icon={PencilEdit02Icon} className="size-3.5" />
               </Button>
               <form action={deletePrestigiousCompetition} id={deleteFormId}>

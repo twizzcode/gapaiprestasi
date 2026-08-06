@@ -26,28 +26,34 @@ const data = {
   user: {
     name: "Umum",
     email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
+    avatar: "",
   },
 }
 
 const items = [
   {
     title: "Dashboard",
-    url: "/",
+    url: "/admin",
     icon: Home01Icon,
     description: "Ringkasan admin",
   },
   {
     title: "Lomba",
-    url: "/lomba",
+    url: "/admin/lomba",
     icon: Award01Icon,
     description: "Review submission",
   },
   {
     title: "Lomba Bergengsi",
-    url: "/lomba-bergengsi",
+    url: "/admin/lomba-bergengsi",
     icon: FavouriteIcon,
     description: "Kelola unggulan",
+  },
+  {
+    title: "Pelatihan",
+    url: "/admin/pelatihan",
+    icon: ComputerTerminalIcon,
+    description: "Review submission",
   },
   {
     title: "Beasiswa",
