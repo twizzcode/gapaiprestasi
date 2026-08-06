@@ -1,13 +1,16 @@
+import { DeleteObjectCommand } from "@aws-sdk/client-s3"
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/db"
 import { competition } from "@/db/schema"
 import { requireAdmin } from "@/lib/auth-utils"
+import { r2, r2Bucket } from "@/lib/r2"
+import { storageKeyFromFileUrl } from "@/lib/storage"
 import { eq } from "drizzle-orm"
 
 export async function POST(request: NextRequest) {
+  await requireAdmin()
+
   try {
-    await requireAdmin()
-    
     const body = await request.json()
     const id = crypto.randomUUID()
     
@@ -43,9 +46,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  await requireAdmin()
+
   try {
-    await requireAdmin()
-    
     const body = await request.json()
     const { id, ...data } = body
     
@@ -66,14 +69,22 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  await requireAdmin()
+
   try {
-    await requireAdmin()
-    
     const { searchParams } = new URL(request.url)
     const id = searchParams.get("id")
     
     if (!id) {
       return NextResponse.json({ error: "ID required" }, { status: 400 })
+    }
+
+    const [item] = await db.select().from(competition).where(eq(competition.id, id))
+    if (item) {
+      const urls = [item.logoUrl, ...(item.posterUrls ?? [])]
+      const keys = Array.from(new Set(urls.map((url) => storageKeyFromFileUrl(url ?? null)).filter((key): key is string => Boolean(key))))
+      
+      await Promise.allSettled(keys.map((Key) => r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key }))))
     }
     
     await db.delete(competition).where(eq(competition.id, id))

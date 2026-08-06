@@ -21,16 +21,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const summary = readString(body.summary)
     const organizer = readString(body.organizer)
     const type = readString(body.type)
+    const basis = readString(body.basis)
     const deadline = readString(body.deadline)
     const universities = readStringArray(body.universities)
     const levels = readStringArray(body.levels)
 
-    if (!summary || !organizer || !type || !deadline) return NextResponse.json({ error: "Invalid summary data" }, { status: 400 })
+    if (!summary || !type) return NextResponse.json({ error: "Invalid summary data" }, { status: 400 })
 
     await db.update(scholarship).set({
       summary,
       organizer,
       type,
+      basis,
       deadline,
       universities,
       levels,

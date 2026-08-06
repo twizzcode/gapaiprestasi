@@ -2,7 +2,36 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/db"
 import { prestigiousCompetition } from "@/db/schema"
 import { requireAdmin } from "@/lib/auth-utils"
+import { storageKeyFromFileUrl } from "@/lib/storage"
 import { eq } from "drizzle-orm"
+
+type Payload = {
+  logoStorageKey?: string
+  year?: { logoUrl?: string; logoStorageKey?: string }
+  years?: Array<{ logoUrl?: string; logoStorageKey?: string }>
+}
+
+function normalizeLogoStorage(value?: string) {
+  return storageKeyFromFileUrl(value) ?? value
+}
+
+function normalizePayload<T extends Payload | null | undefined>(payload: T) {
+  if (!payload) return payload
+
+  const years = payload.years?.map((year) => {
+    const logoStorageKey = normalizeLogoStorage(year.logoStorageKey ?? year.logoUrl)
+
+    return { ...year, logoUrl: logoStorageKey, logoStorageKey }
+  })
+  const year = payload.year ? { ...payload.year, logoUrl: normalizeLogoStorage(payload.year.logoStorageKey ?? payload.year.logoUrl), logoStorageKey: normalizeLogoStorage(payload.year.logoStorageKey ?? payload.year.logoUrl) } : undefined
+
+  return {
+    ...payload,
+    logoStorageKey: normalizeLogoStorage(payload.logoStorageKey),
+    ...(year ? { year } : {}),
+    ...(years ? { years } : {}),
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,9 +49,7 @@ export async function POST(request: NextRequest) {
       organizer: body.organizer,
       requirement: body.requirement,
       deadline: body.deadline,
-      status: body.status,
-      logoUrl: body.logoUrl || null,
-      payload: body.payload ?? null,
+      payload: normalizePayload(body.payload) ?? null,
       stars: Number(body.stars) || 0,
       isPublished: body.isPublished ?? true,
       createdAt: new Date(),
@@ -44,10 +71,11 @@ export async function PUT(request: NextRequest) {
     
     const body = await request.json()
     const { id, ...data } = body
+    const nextData = "payload" in data ? { ...data, payload: normalizePayload(data.payload) } : data
     
     await db.update(prestigiousCompetition)
       .set({
-        ...data,
+        ...nextData,
         updatedAt: new Date(),
       })
       .where(eq(prestigiousCompetition.id, id))
