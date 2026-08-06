@@ -2,7 +2,6 @@
 
 import { RadioButtonIcon, User03Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { CompetitionCard } from "@/components/competition/card"
@@ -25,6 +24,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { competitionCategories } from "@/lib/competition/options"
 import { pageNumbers } from "@/lib/competition/utils"
 
 const pageSize = 20
@@ -49,6 +49,7 @@ type Competition = {
   type: string
   organizer: string
   image?: string
+  posterUrls?: string[]
   organizerImage?: string
   description: string
   participant: string
@@ -106,6 +107,7 @@ function DropdownFilter({
   className,
   icon,
   multiple = true,
+  searchable = false,
 }: {
   label: string
   options: string[]
@@ -114,8 +116,11 @@ function DropdownFilter({
   className?: string
   icon?: typeof RadioButtonIcon
   multiple?: boolean
+  searchable?: boolean
 }) {
+  const [search, setSearch] = useState("")
   const text = value.length === 0 ? label : value.join(", ")
+  const filteredOptions = options.filter((option) => option.toLowerCase().includes(search.toLowerCase()))
 
   return (
     <DropdownMenu>
@@ -128,10 +133,13 @@ function DropdownFilter({
         )}
         <span className="truncate">{text}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-48">
+      <DropdownMenuContent className="w-56 p-2">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{label}</DropdownMenuLabel>
-          {options.map((option) => (
+          {searchable && (
+            <Input className="mb-2 h-9" placeholder={`Cari ${label.toLowerCase()}`} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.stopPropagation()} />
+          )}
+          {filteredOptions.map((option) => (
             <DropdownMenuCheckboxItem
               checked={value.includes(option)}
               closeOnClick={false}
@@ -161,6 +169,9 @@ function DropdownFilter({
               {option}
             </DropdownMenuCheckboxItem>
           ))}
+          {filteredOptions.length === 0 && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">Kategori tidak ditemukan</p>
+          )}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -194,13 +205,9 @@ function TabsFilter({
   )
 }
 
-export function LombaClient({ initialCompetitions }: { initialCompetitions: Competition[] }) {
-  const router = useRouter()
+export function LombaClient({ initialCompetitions, initialLikedSlugs = [], initialSavedSlugs = [] }: { initialCompetitions: Competition[]; initialLikedSlugs?: string[]; initialSavedSlugs?: string[] }) {
   const [competitions, setCompetitions] = useState(initialCompetitions)
-  const categories = useMemo(() => [
-    "Semua Kategori",
-    ...Array.from(new Set(competitions.flatMap((competition) => competition.type.split(",").map((type) => type.trim()).filter(Boolean)))),
-  ], [competitions])
+  const categories = useMemo(() => ["Semua Kategori", ...competitionCategories], [])
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [selectedCategories, setSelectedCategories] = useState<string[]>([
@@ -211,13 +218,9 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
   ])
   const [selectedFee, setSelectedFee] = useState(fees[0])
   const [selectedLocation, setSelectedLocation] = useState(locations[0])
-  const [likedSlugs, setLikedSlugs] = useState(() => {
-    if (typeof window === "undefined") return new Set<string>()
-
-    return new Set(JSON.parse(localStorage.getItem("likedCompetitions") ?? "[]") as string[])
-  })
+  const [likedSlugs, setLikedSlugs] = useState(() => new Set(initialLikedSlugs))
+  const [savedSlugs, setSavedSlugs] = useState(() => new Set(initialSavedSlugs))
   const viewedSlugs = useRef(new Set<string>())
-
 
   const trackLike = useCallback((slug: string) => {
     const liked = likedSlugs.has(slug)
@@ -227,12 +230,15 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
     else nextLikedSlugs.add(slug)
 
     setLikedSlugs(nextLikedSlugs)
-    localStorage.setItem("likedCompetitions", JSON.stringify([...nextLikedSlugs]))
 
     fetch(`/api/competitions/${slug}/likes`, {
       method: liked ? "DELETE" : "POST",
     })
       .then((response) => {
+        if (response.status === 401) {
+          window.location.href = `/login?callbackURL=${encodeURIComponent(window.location.href)}`
+          return
+        }
         if (!response.ok) throw new Error()
         return response.json()
       })
@@ -246,14 +252,31 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
             competition.slug === slug ? { ...competition, likes } : competition
           )
         )
-        router.refresh()
       })
-      .catch(() => {
-        const rollbackLikedSlugs = new Set(likedSlugs)
-        setLikedSlugs(rollbackLikedSlugs)
-        localStorage.setItem("likedCompetitions", JSON.stringify([...rollbackLikedSlugs]))
+      .catch(() => setLikedSlugs(new Set(likedSlugs)))
+  }, [likedSlugs])
+
+  const trackSave = useCallback((slug: string) => {
+    const saved = savedSlugs.has(slug)
+    const nextSavedSlugs = new Set(savedSlugs)
+
+    if (saved) nextSavedSlugs.delete(slug)
+    else nextSavedSlugs.add(slug)
+
+    setSavedSlugs(nextSavedSlugs)
+
+    fetch(`/api/competitions/${slug}/save`, {
+      method: saved ? "DELETE" : "POST",
+    })
+      .then((response) => {
+        if (response.status === 401) {
+          window.location.href = `/login?callbackURL=${encodeURIComponent(window.location.href)}`
+          return
+        }
+        if (!response.ok) throw new Error()
       })
-  }, [likedSlugs, router])
+      .catch(() => setSavedSlugs(new Set(savedSlugs)))
+  }, [savedSlugs])
 
   const trackView = useCallback((slug: string) => {
     if (viewedSlugs.current.has(slug)) return
@@ -344,20 +367,7 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
   }, [])
 
   return (
-    <div className="flex flex-1 flex-col gap-12 px-4 py-12 md:gap-16 md:py-20">
-      <section className="mx-auto flex max-w-3xl flex-col items-center text-center">
-        <span className="rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-          Lomba & Kompetisi
-        </span>
-        <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance md:text-6xl">
-          Raih Prestasi Lewat Lomba Bergengsi
-        </h1>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-          Temukan informasi lomba dan kompetisi di berbagai bidang untuk
-          mengasah kemampuanmu.
-        </p>
-      </section>
-
+    <>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto]">
           <Input
@@ -373,6 +383,7 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
             icon={RadioButtonIcon}
             label="Kategori"
             options={categories}
+            searchable
             value={selectedCategories}
             onChange={(value) =>
               updateFilter(() => setSelectedCategories(value))
@@ -417,10 +428,12 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
                     competition={{
                       ...competition,
                       logoUrl: competition.organizerImage,
-                      posterUrl: competition.image,
+                      posterUrls: competition.posterUrls ?? (competition.image ? [competition.image] : undefined),
                     }}
                     liked={likedSlugs.has(competition.slug)}
                     onLike={() => trackLike(competition.slug)}
+                    onSave={() => trackSave(competition.slug)}
+                    saved={savedSlugs.has(competition.slug)}
                   />
                 )}
                 key={competition.slug}
@@ -489,6 +502,6 @@ export function LombaClient({ initialCompetitions }: { initialCompetitions: Comp
             </PaginationItem>
           </PaginationContent>
       </Pagination>
-    </div>
+    </>
   )
 }

@@ -99,7 +99,7 @@ function detailFieldsFromDescription(description: string) {
 }
 
 function DetailTab({ scholarship }: { scholarship: Scholarship }) {
-  return <div className="grid gap-4">{detailFieldsFromDescription(scholarship.description).map((field, index) => <Card key={index} title={field.title}><p>{field.content}</p></Card>)}</div>
+  return <div className="grid gap-4">{detailFieldsFromDescription(scholarship.description).map((field, index) => <Card key={index} title={field.title}><p className="whitespace-pre-line">{field.content}</p></Card>)}</div>
 }
 
 function requirementFieldsFromItems(items: Scholarship["requirements"]) {
@@ -107,11 +107,11 @@ function requirementFieldsFromItems(items: Scholarship["requirements"]) {
 }
 
 function RequirementsTab({ scholarship }: { scholarship: Scholarship }) {
-  return <div className="grid gap-4">{requirementFieldsFromItems(scholarship.requirements).map((field, index) => <Card key={index} title={field.title}>{field.content && <p>{field.content}</p>}</Card>)}</div>
+  return <div className="grid gap-4">{requirementFieldsFromItems(scholarship.requirements).map((field, index) => <Card key={index} title={field.title}>{field.content && <p className="whitespace-pre-line">{field.content}</p>}</Card>)}</div>
 }
 
 function SchemesTab({ scholarship }: { scholarship: Scholarship }) {
-  return <div className="grid gap-4">{scholarship.schemes.map((scheme) => <Card key={scheme.title} title={scheme.title}><p>{scheme.description}</p></Card>)}</div>
+  return <div className="grid gap-4">{scholarship.schemes.map((scheme) => <Card key={scheme.title} title={scheme.title}><p className="whitespace-pre-line">{scheme.description}</p></Card>)}</div>
 }
 
 function TimelineTab({ scholarship }: { scholarship: Scholarship }) {

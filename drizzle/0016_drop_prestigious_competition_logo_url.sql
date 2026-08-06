@@ -1,0 +1,1 @@
+ALTER TABLE "prestigious_competition" DROP COLUMN "logo_url";

@@ -23,13 +23,27 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
+function safeCallbackURL(value: string | null) {
+  const fallback = process.env.NEXT_PUBLIC_APP_URL ?? (process.env.NODE_ENV === "production" ? "https://app.gapaiprestasi.id" : "http://app.lvh.me:3000")
+
+  if (!value) return fallback
+
+  try {
+    const url = new URL(value, window.location.origin)
+
+    return url.origin === window.location.origin || url.hostname === "lvh.me" || url.hostname.endsWith(".lvh.me") || url.hostname.endsWith(".gapaiprestasi.id") ? url.toString() : fallback
+  } catch {
+    return fallback
+  }
+}
+
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const callbackURL = searchParams.get("callbackURL") ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://app.lvh.me:3000"
+  const callbackURL = safeCallbackURL(searchParams.get("callbackURL"))
   const [email, setEmail] = useState("")
   const [otp, setOtp] = useState("")
   const [sent, setSent] = useState(false)

@@ -11,6 +11,7 @@ import { DetailStep } from "@/components/competition/submit/detail-step"
 import { OrganizerStep } from "@/components/competition/submit/organizer-step"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 import { maxCompetitionPosterFiles, maxCompetitionPosterTotalSize } from "@/lib/competition/upload"
 import { competitionPriceRange, formatCompetitionDate, formatCompetitionPrice } from "@/lib/competition/utils"
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/stepper"
 
 const actionClass = "mt-6 flex pt-4"
-const adminWhatsappUrl = `https://wa.me/6285174446002?text=${encodeURIComponent("Halo admin, saya sudah upload lomba dan ingin konfirmasi pengajuan.")}`
+const adminWhatsappUrl = `https://wa.me/628815897488?text=${encodeURIComponent("Halo admin, saya sudah upload lomba dan ingin konfirmasi pengajuan.")}`
 
 function StepHeader() {
   const steps = [
@@ -141,7 +142,7 @@ function ReviewStep({ competition }: { competition: CompetitionCardData }) {
                 <HugeiconsIcon icon={Share03Icon} className="size-4" />
               </Button>
             </div>
-            <p className="text-sm leading-6 text-muted-foreground">{competition.description}</p>
+            <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">{competition.description}</p>
           </div>
           <div className="rounded-xl border bg-background p-4 text-center">
             <div className="mx-auto mb-3 flex size-16 items-center justify-center overflow-hidden rounded-full bg-muted">
@@ -177,10 +178,41 @@ function ConfirmationStep() {
         <p className="mt-2 text-sm text-muted-foreground">Data lomba sudah masuk ke admin. Silakan konfirmasi ke admin lewat WhatsApp.</p>
         <p className="mt-4 text-sm font-medium text-foreground">Status: Pengajuan</p>
       </div>
-      <div className={`${actionClass} justify-end`}>
-        <Button type="button" className="w-full cursor-pointer" onClick={() => { window.location.href = "/lomba" }}>Selesai</Button>
+      <div className={`${actionClass} justify-between gap-2`}>
+        <Button nativeButton={false} render={<a href="/lomba" />} variant="outline" className="flex-1 cursor-pointer">Kembali</Button>
+        <Button nativeButton={false} render={<a href={adminWhatsappUrl} target="_blank" rel="noreferrer" />} className="flex-1 cursor-pointer">Konfirmasi ke Admin</Button>
       </div>
     </section>
+  )
+}
+
+function MediaPartnerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const requirements = [
+    "Isi form pengajuan lomba sampai selesai.",
+    "Setelah submit, konfirmasi ke admin melalui WhatsApp agar pengajuan bisa segera dicek.",
+    "Minimal follow 5 akun @gapaiprestasi.id, lalu kirim bukti follow saat menghubungi admin.",
+  ]
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Informasi Media Partner Gapai Prestasi</DialogTitle>
+          <DialogDescription>
+            Lomba yang disetujui akan dibantu publikasi melalui kanal media sosial Gapai Prestasi: Instagram, TikTok, Telegram, WhatsApp, Threads, dan X.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 border-t pt-4">
+          <p className="text-sm font-medium">Syarat pengajuan</p>
+          <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+            {requirements.map((requirement) => <li key={requirement}>{requirement}</li>)}
+          </ol>
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button className="w-full sm:w-auto" />}>Saya Mengerti</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -191,6 +223,8 @@ export default function Page() {
   const [previewImage, setPreviewImage] = useState<string>()
   const [organizerPreviewImage, setOrganizerPreviewImage] = useState<string>()
   const [preview, setPreview] = useState(defaultPreviewCompetition)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isMediaPartnerDialogOpen, setIsMediaPartnerDialogOpen] = useState(true)
 
   useEffect(() => () => {
     if (previewImage) URL.revokeObjectURL(previewImage)
@@ -231,7 +265,7 @@ export default function Page() {
     const registrationWaves = waveNumbers.map((wave) => ({
       start: String(values[`registrationStart-${wave}`] || ""),
       end: String(values[`registrationEnd-${wave}`] || ""),
-      fees: Object.fromEntries(selectedCategoryList.map((category) => [category, String(values[`registrationFee-${wave}-${category}`] || "0")])),
+      fees: Object.fromEntries(selectedCategoryList.map((category, index) => [category, String(values[`registrationFee-${wave}-${index}`] || "0")])),
     }))
     const posterFile = values.eventPoster instanceof FileList ? values.eventPoster[0] : values.eventPoster
     const poster = posterFile instanceof File ? URL.createObjectURL(posterFile) : undefined
@@ -291,6 +325,9 @@ export default function Page() {
 
   const submitCompetition = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isSubmitting) return
+
+    setIsSubmitting(true)
 
     try {
       const formData = new FormData(event.currentTarget)
@@ -322,18 +359,23 @@ export default function Page() {
         body: formData,
       })
 
-      if (!response.ok) throw new Error("Failed to submit competition")
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        throw new Error(typeof data?.error === "string" ? data.error : "Gagal mengirim lomba ke database")
+      }
 
       toast.success("Lomba berhasil dikirim ke database")
-      window.open(adminWhatsappUrl, "_blank")
       setStep("konfirmasi")
-    } catch {
-      toast.error("Gagal mengirim lomba ke database")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengirim lomba ke database")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-8 md:py-12">
+      <MediaPartnerDialog open={isMediaPartnerDialogOpen} onOpenChange={setIsMediaPartnerDialogOpen} />
       <Stepper value={step} onValueChange={setStep} activationMode="manual" onValidate={validateStep}>
         <StepHeader />
         <form ref={formRef} noValidate className="grid gap-6" onSubmit={submitCompetition}>
@@ -356,7 +398,10 @@ export default function Page() {
             <ReviewStep competition={preview} />
             <div className={`${actionClass} justify-between gap-2`}>
               <Button type="button" variant="outline" className="flex-1 cursor-pointer" onClick={() => goToStep("detail", "prev")}>Kembali</Button>
-              <Button type="submit" className="flex-1">Submit ke Database</Button>
+              <Button type="submit" className="flex-1" disabled={isSubmitting}>
+                {isSubmitting && <span className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />}
+                Submit
+              </Button>
             </div>
           </StepperContent>
 

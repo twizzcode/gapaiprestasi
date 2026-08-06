@@ -38,6 +38,7 @@ export type CompetitionCardData = {
   name: string
   slug?: string
   image?: string
+  posterUrls?: string[]
   type: string
   organizer: string
   organizerImage?: string
@@ -170,7 +171,7 @@ export function CompetitionImage({
         className="object-cover"
         fill
         src={image}
-        unoptimized={image.startsWith("blob:")}
+        unoptimized
       />
     )
   }
@@ -234,7 +235,7 @@ export function Organizer({
             className="object-contain"
             fill
             src={image}
-            unoptimized={image.startsWith("blob:")}
+            unoptimized
           />
         )}
       </div>
@@ -255,9 +256,11 @@ export function CompetitionCard({
   onLike,
   onOpenChange,
   onView,
+  detailBasePath = "/lomba",
   open,
 }: {
   competition: CompetitionCardData
+  detailBasePath?: string
   dialog?: React.ReactNode
   liked?: boolean
   onLike?: () => void
@@ -265,7 +268,7 @@ export function CompetitionCard({
   onView?: () => void
   open?: boolean
 }) {
-  const detailHref = competition.slug ? `/lomba/${competition.slug}` : "#"
+  const detailHref = competition.slug ? `${detailBasePath}/${competition.slug}` : "#"
   const deadline = deadlineLabel(competitionDeadline(competition))
   const image = (
     <>
@@ -296,7 +299,7 @@ export function CompetitionCard({
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && dialog && window.location.pathname === detailHref) window.history.back()
+    if (!nextOpen && dialog && window.location.pathname === detailHref) window.history.replaceState(null, "", detailBasePath)
     onOpenChange?.(nextOpen)
   }
 

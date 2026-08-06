@@ -15,9 +15,10 @@ const fontMono = Geist_Mono({
 })
 
 const enableAnalytics = process.env.NODE_ENV === "production"
+const siteUrl = process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? (process.env.NODE_ENV === "production" ? "https://gapaiprestasi.id" : "http://lvh.me:3000")
 
 export const metadata: Metadata = {
-  metadataBase: new URL("http://lvh.me:3000"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Gapai Prestasi",
     template: "%s | Gapai Prestasi",

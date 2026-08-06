@@ -113,6 +113,76 @@
       "when": 1785715200000,
       "tag": "0015_scholarship_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1785974400000,
+      "tag": "0016_drop_prestigious_competition_logo_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1786060800000,
+      "tag": "0017_drop_prestigious_competition_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1786147200000,
+      "tag": "0018_remove_dummy_scholarships",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1786233600000,
+      "tag": "0019_drop_competition_poster_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1786320000000,
+      "tag": "0020_drop_competition_payload",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1786406400000,
+      "tag": "0021_drop_scholarship_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1786492800000,
+      "tag": "0022_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1786579200000,
+      "tag": "0023_saved_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1786665600000,
+      "tag": "0024_liked_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1786752000000,
+      "tag": "0025_liked_competition",
+      "breakpoints": true
     }
   ]
 }

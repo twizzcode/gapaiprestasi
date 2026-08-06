@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LandingFooter } from "@/components/landing-footer"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 export default function LandingPage() {
   return (
@@ -38,13 +39,18 @@ export default function LandingPage() {
                 Mulai perjalananmu bersama <strong className="font-semibold text-foreground">gapaiprestasi.id</strong> untuk pendidikan maju dan Indonesia melaju.
               </p>
               <div className="mt-10 flex flex-wrap gap-3">
-                <Link
-                  href="http://app.lvh.me:3000"
-                  className="inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
-                >
-                  Mulai sekarang
-                  <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4" />
-                </Link>
+                <Dialog>
+                  <DialogTrigger className="inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
+                    Mulai sekarang
+                    <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4" />
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Coming Soon</DialogTitle>
+                      <DialogDescription>Fitur sedang disiapkan. Tunggu update berikutnya.</DialogDescription>
+                    </DialogHeader>
+                  </DialogContent>
+                </Dialog>
                 <Link
                   href="/tentang-kami"
                   className="inline-flex items-center px-5 py-3 text-sm font-medium hover:underline hover:underline-offset-4"

@@ -93,7 +93,6 @@ export function createBlankScholarshipValues() {
     organizer: "",
     basis: "",
     deadline: "",
-    status: "Terbuka",
     stars: 0,
     summary: "Deskripsi singkat beasiswa baru.",
     description: JSON.stringify([{ title: "Detail Beasiswa", content: "" }]),

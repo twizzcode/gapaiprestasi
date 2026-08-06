@@ -21,6 +21,7 @@ import { Bookmark02Icon, Home01Icon, SidebarLeftIcon } from "@hugeicons/core-fre
 const breadcrumbLabels: Record<string, string> = {
   beasiswa: "Beasiswa",
   lomba: "Lomba",
+  pelatihan: "Pelatihan",
   cari: "Cari Lomba",
   bergengsi: "Lomba Bergengsi",
   "lomba-bergengsi": "Lomba Bergengsi",
@@ -29,7 +30,7 @@ const breadcrumbLabels: Record<string, string> = {
   simpan: "Simpan",
 }
 
-export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: boolean }) {
+export function SiteHeader({ canAddCompetition = false, showSaved = true }: { canAddCompetition?: boolean; showSaved?: boolean }) {
   const { toggleSidebar } = useSidebar()
   const pathname = usePathname()
   const breadcrumbs = pathname
@@ -39,8 +40,8 @@ export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: 
       href: `/${segments.slice(0, index + 1).join("/")}`,
       label: breadcrumbLabels[segment] ?? segment,
     }))
-  const showAddCompetition = canAddCompetition && pathname === "/lomba"
-  const showSaved = pathname !== "/simpan"
+  const addPath = pathname === "/lomba" ? "/lomba/tambah" : pathname === "/pelatihan" ? "/pelatihan/tambah" : undefined
+  const canShowSaved = showSaved && pathname !== "/simpan"
 
   return (
     <header className="sticky top-0 z-50 flex w-full items-center border-b bg-background">
@@ -92,15 +93,15 @@ export function SiteHeader({ canAddCompetition = false }: { canAddCompetition?: 
           </BreadcrumbList>
         </Breadcrumb>
         <div className="ml-auto" />
-        {showSaved && (
+        {canShowSaved && (
           <Button nativeButton={false} render={<Link href="/simpan" />} size="sm" variant="outline">
             <HugeiconsIcon icon={Bookmark02Icon} className="size-4" />
             Simpan
           </Button>
         )}
-        {showAddCompetition && (
-          <Button nativeButton={false} render={<a href="/lomba/tambah" />} size="sm">
-            Tambah Lomba
+        {canAddCompetition && addPath && (
+          <Button nativeButton={false} render={<a href={addPath} />} size="sm">
+            {pathname === "/pelatihan" ? "Tambah Pelatihan" : "Tambah Lomba"}
           </Button>
         )}
       </div>

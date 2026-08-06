@@ -229,6 +229,7 @@ function Summary({ scholarship, editing, update }: { scholarship: Scholarship; e
     ["Jenjang", editing ? <ScholarshipLevelDropdown key="levels" value={scholarship.levels} onChange={(levels) => update({ ...scholarship, levels })} /> : scholarship.levels.length ? scholarship.levels.join(", ") : "-"],
     ["Instansi", editing ? <UniversityDropdown key="universities" value={scholarship.universities} onChange={(universities) => update({ ...scholarship, universities })} /> : <InstitutionDisplay key="institution" universities={scholarship.universities} />],
     ["Tipe", editing ? <ScholarshipTypeDropdown key="type" value={scholarship.type} onChange={(type) => update({ ...scholarship, type })} /> : scholarship.type],
+    ["Informasi Tambahan", editing ? <Input key="basis" value={scholarship.basis} onChange={(event) => update({ ...scholarship, basis: event.target.value })} /> : scholarship.basis],
     ["Deadline", editing ? <DatePickerField key="deadline" value={scholarship.deadline} onChange={(deadline) => update({ ...scholarship, deadline })} /> : scholarship.deadline],
     ["Status", <Badge key="status" className={statusClassNames[statusFromScholarship(scholarship)]} variant="secondary">{statusFromScholarship(scholarship)}</Badge>],
   ]
@@ -257,7 +258,7 @@ function detailFieldsFromDescription(description: string) {
 }
 
 function detailDescriptionFromFields(fields: Array<{ title: string; content: string }>) {
-  return JSON.stringify(fields.map((field) => ({ title: field.title.trim(), content: field.content.trim() })).filter((field) => field.title || field.content))
+  return JSON.stringify(fields.map((field) => ({ title: field.title, content: field.content })))
 }
 
 function Detail({ scholarship, editing, update }: { scholarship: Scholarship; editing?: boolean; update: (next: Scholarship) => void }) {
@@ -288,7 +289,7 @@ function Detail({ scholarship, editing, update }: { scholarship: Scholarship; ed
     )
   }
 
-  return <div className="grid gap-4">{fields.map((field, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{field.title}</h2><p className="mt-4 text-sm leading-6 text-muted-foreground">{field.content}</p></section>)}</div>
+  return <div className="grid gap-4">{fields.map((field, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{field.title}</h2><p className="mt-4 whitespace-pre-line text-sm leading-6 text-muted-foreground">{field.content}</p></section>)}</div>
 }
 
 function requirementFieldsFromItems(items: Scholarship["requirements"]) {
@@ -297,7 +298,7 @@ function requirementFieldsFromItems(items: Scholarship["requirements"]) {
 
 function Requirements({ scholarship, editing, update }: { scholarship: Scholarship; editing?: boolean; update: (next: Scholarship) => void }) {
   const fields = requirementFieldsFromItems(scholarship.requirements)
-  const updateFields = (requirements: Array<{ title: string; content: string }>) => update({ ...scholarship, requirements: requirements.map((field) => ({ title: field.title.trim(), content: field.content.trim() })).filter((field) => field.title || field.content) })
+  const updateFields = (requirements: Array<{ title: string; content: string }>) => update({ ...scholarship, requirements })
 
   if (editing) {
     return (
@@ -323,11 +324,11 @@ function Requirements({ scholarship, editing, update }: { scholarship: Scholarsh
     )
   }
 
-  return <div className="grid gap-4">{fields.map((field, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{field.title}</h2>{field.content && <p className="mt-4 text-sm leading-6 text-muted-foreground">{field.content}</p>}</section>)}</div>
+  return <div className="grid gap-4">{fields.map((field, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{field.title}</h2>{field.content && <p className="mt-4 whitespace-pre-line text-sm leading-6 text-muted-foreground">{field.content}</p>}</section>)}</div>
 }
 
 function Schemes({ scholarship, editing, update }: { scholarship: Scholarship; editing?: boolean; update: (next: Scholarship) => void }) {
-  const updateSchemes = (schemes: Scholarship["schemes"]) => update({ ...scholarship, schemes: schemes.map((scheme) => ({ title: scheme.title.trim(), description: scheme.description.trim() })).filter((scheme) => scheme.title || scheme.description) })
+  const updateSchemes = (schemes: Scholarship["schemes"]) => update({ ...scholarship, schemes })
 
   if (editing) {
     return (
@@ -353,7 +354,7 @@ function Schemes({ scholarship, editing, update }: { scholarship: Scholarship; e
     )
   }
 
-  return <div className="grid gap-4">{scholarship.schemes.map((scheme, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{scheme.title}</h2>{scheme.description && <p className="mt-4 text-sm leading-6 text-muted-foreground">{scheme.description}</p>}</section>)}</div>
+  return <div className="grid gap-4">{scholarship.schemes.map((scheme, index) => <section key={index} className="rounded-xl border bg-card p-4 md:p-5"><h2 className="text-lg font-semibold tracking-tight">{scheme.title}</h2>{scheme.description && <p className="mt-4 whitespace-pre-line text-sm leading-6 text-muted-foreground">{scheme.description}</p>}</section>)}</div>
 }
 
 const documentTypeOptions = ["PDF", "PPT", "DOC", "Image", "Link", "Video"]
@@ -694,12 +695,12 @@ export function AdminScholarshipEditClient({ initialScholarship, activeTab: acti
   function save(key: keyof Editing) {
     setEditing((current) => ({ ...current, [key]: false }))
 
-    if (key !== "summary" && key !== "detail" && key !== "requirements" && key !== "schemes" && key !== "timeline") {
+    if (key !== "summary" && key !== "detail" && key !== "requirements" && key !== "schemes" && key !== "timeline" && key !== "sidebar") {
       toast.success("Perubahan tersimpan sementara")
       return
     }
 
-    const label = key === "summary" ? "Ringkasan" : key === "detail" ? "Detail" : key === "requirements" ? "Persyaratan" : key === "schemes" ? "Skema" : "Timeline"
+    const label = key === "summary" ? "Ringkasan" : key === "detail" ? "Detail" : key === "requirements" ? "Persyaratan" : key === "schemes" ? "Skema" : key === "timeline" ? "Timeline" : "Sidebar"
 
     fetch(`/api/admin/scholarships/${snapshot.slug}/${key}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(scholarship) })
       .then((response) => {

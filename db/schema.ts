@@ -26,8 +26,6 @@ export const competition = pgTable("competition", {
   registrationWaves: jsonb("registration_waves").$type<Array<{ start: string; end: string; fees: Record<string, string> }>>(),
   posterUrls: jsonb("poster_urls").$type<string[]>(),
   logoUrl: text("logo_url"),
-  posterUrl: text("poster_url"),
-  payload: jsonb("payload"),
   submitterId: text("submitter_id"),
   reviewStatus: text("review_status").notNull().default("pending"),
   reviewedAt: timestamp("reviewed_at"),
@@ -43,6 +41,55 @@ export const savedCompetition = pgTable("saved_competition", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.userId, table.competitionId] })])
 
+export const likedCompetition = pgTable("liked_competition", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  competitionId: text("competition_id").notNull().references(() => competition.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.competitionId] })])
+
+export const training = pgTable("training", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  type: text("type").notNull(),
+  format: text("format").notNull(),
+  organizer: text("organizer").notNull(),
+  description: text("description").notNull(),
+  participant: text("participant").notNull(),
+  fee: text("fee").notNull(),
+  location: text("location").notNull(),
+  deadline: text("deadline").notNull(),
+  registrationUrl: text("registration_url"),
+  organizerAddress: text("organizer_address"),
+  organizerDescription: text("organizer_description"),
+  organizerInstagram: text("organizer_instagram"),
+  organizerTiktok: text("organizer_tiktok"),
+  organizerWebsite: text("organizer_website"),
+  organizerWhatsapp: text("organizer_whatsapp"),
+  registrationWaves: jsonb("registration_waves").$type<Array<{ start: string; end: string; fees: Record<string, string> }>>(),
+  posterUrls: jsonb("poster_urls").$type<string[]>(),
+  logoUrl: text("logo_url"),
+  submitterId: text("submitter_id"),
+  reviewStatus: text("review_status").notNull().default("pending"),
+  reviewedAt: timestamp("reviewed_at"),
+  likes: integer("likes").notNull().default(0),
+  views: integer("views").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const savedTraining = pgTable("saved_training", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  trainingId: text("training_id").notNull().references(() => training.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.trainingId] })])
+
+export const likedTraining = pgTable("liked_training", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  trainingId: text("training_id").notNull().references(() => training.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.trainingId] })])
+
 export const prestigiousCompetition = pgTable("prestigious_competition", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -52,8 +99,6 @@ export const prestigiousCompetition = pgTable("prestigious_competition", {
   organizer: text("organizer").notNull(),
   requirement: text("requirement").notNull(),
   deadline: text("deadline").notNull(),
-  status: text("status").notNull(),
-  logoUrl: text("logo_url"),
   payload: jsonb("payload"),
   stars: integer("stars").notNull().default(0),
   isPublished: boolean("is_published").notNull().default(true),
@@ -79,7 +124,6 @@ export const scholarship = pgTable("scholarship", {
   organizer: text("organizer").notNull(),
   basis: text("basis").notNull(),
   deadline: text("deadline").notNull(),
-  status: text("status").notNull(),
   stars: integer("stars").notNull().default(0),
   summary: text("summary").notNull(),
   description: text("description").notNull(),
@@ -100,3 +144,15 @@ export const savedScholarship = pgTable("saved_scholarship", {
   scholarshipId: text("scholarship_id").notNull().references(() => scholarship.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.userId, table.scholarshipId] })])
+
+export const starredScholarship = pgTable("starred_scholarship", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  scholarshipId: text("scholarship_id").notNull().references(() => scholarship.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.scholarshipId] })])
+
+export const starredPrestigiousCompetition = pgTable("starred_prestigious_competition", {
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  competitionId: text("competition_id").notNull().references(() => prestigiousCompetition.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.competitionId] })])

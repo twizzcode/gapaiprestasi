@@ -6,13 +6,22 @@ import { useEffect, useState } from "react"
 
 const starredStorageKey = "starredPrestigiousCompetitions"
 
+function readStarredSlugs(): string[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(starredStorageKey) ?? "[]")
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
+  } catch {
+    return []
+  }
+}
+
 export function PrestigiousStarButton({ slug, stars }: { slug: string; stars: number }) {
   const [currentStars, setCurrentStars] = useState(stars)
   const [starredSlugs, setStarredSlugs] = useState<Set<string>>(new Set())
   const starred = starredSlugs.has(slug)
 
   useEffect(() => {
-    queueMicrotask(() => setStarredSlugs(new Set(JSON.parse(localStorage.getItem(starredStorageKey) ?? "[]") as string[])))
+    queueMicrotask(() => setStarredSlugs(new Set(readStarredSlugs())))
   }, [])
 
   function toggleStar() {

@@ -2,7 +2,9 @@
 
 import { ArrowDown01Icon, Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { useState } from "react"
+import Image from "next/image"
+import { useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -17,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { activityTypes, competitionCategories, participantTypes } from "@/lib/competition/options"
+import { maxCompetitionPosterFiles, maxCompetitionPosterTotalSize } from "@/lib/competition/upload"
 import { formatCompetitionDate } from "@/lib/competition/utils"
 import { Field, inputClass, required } from "./organizer-step"
 
@@ -63,6 +66,8 @@ export function DetailStep() {
   const [activityType, setActivityType] = useState("Online & Offline")
   const [waves, setWaves] = useState([1])
   const [dates, setDates] = useState<Record<number, { start?: Date; end?: Date }>>({})
+  const posterInputRef = useRef<HTMLInputElement>(null)
+  const [posters, setPosters] = useState<{ file: File; url: string }[]>([])
   const filteredCategories = competitionCategories.filter((category) => category.toLowerCase().includes(categorySearch.toLowerCase()))
   const toggleCategory = (category: string) => setSelectedCategories((current) => current.includes(category) ? current.length > 1 ? current.filter((item) => item !== category) : current : [...current, category])
   const addWave = () => setWaves((current) => [...current, (current.at(-1) ?? 0) + 1])
@@ -74,6 +79,29 @@ export function DetailStep() {
       return next
     })
   }
+  const updatePosterInput = (files: File[]) => {
+    if (!posterInputRef.current) return
+    const dataTransfer = new DataTransfer()
+    files.forEach((file) => dataTransfer.items.add(file))
+    posterInputRef.current.files = dataTransfer.files
+  }
+  const setPosterFiles = (files: File[]) => {
+    if (files.length > maxCompetitionPosterFiles) toast.error("Poster maksimal 5 file")
+    const selectedFiles = files.slice(0, maxCompetitionPosterFiles)
+    let totalSize = 0
+    const validFiles = selectedFiles.filter((file) => {
+      totalSize += file.size
+      return totalSize <= maxCompetitionPosterTotalSize
+    })
+
+    if (validFiles.length < selectedFiles.length) toast.error("Total poster maksimal 5MB")
+    posters.forEach((poster) => URL.revokeObjectURL(poster.url))
+    setPosters(validFiles.map((file) => ({ file, url: URL.createObjectURL(file) })))
+    updatePosterInput(validFiles)
+  }
+  const removePoster = (file: File) => setPosterFiles(posters.filter((poster) => poster.file !== file).map((poster) => poster.file))
+
+  useEffect(() => () => posters.forEach((poster) => URL.revokeObjectURL(poster.url)), [posters])
 
   return (
     <section data-step="detail">
@@ -86,7 +114,8 @@ export function DetailStep() {
         </Field>
 
         <Field label={<>Kategori Lomba{required}</>} hint="Kalau event punya beberapa lomba, pilih semua kategori yang tersedia. Biaya pendaftaran akan diisi per kategori pada tiap gelombang.">
-          <input type="hidden" name="category" value={selectedCategories.join(", ")} required />
+          <input type="hidden" name="category" value={selectedCategories.join(", ")} />
+          <input type="hidden" name="categoriesJson" value={JSON.stringify(selectedCategories)} />
           <DropdownMenu>
             <DropdownMenuTrigger className={`${inputClass} inline-flex w-full items-center justify-between`}>
               <span className="truncate">{selectedCategories.join(", ")}</span>
@@ -136,10 +165,10 @@ export function DetailStep() {
                   </div>
                   <Field label={<>Biaya Pendaftaran{required}</>} hint="Isi 0 kalau kategori gratis.">
                     <div className="grid gap-2">
-                      {selectedCategories.map((category) => (
+                      {selectedCategories.map((category, categoryIndex) => (
                         <div key={category} className="grid gap-2 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[1fr_10rem] sm:items-center">
                           <Label className="text-sm font-medium">{category}</Label>
-                          <Input name={`registrationFee-${wave}-${category}`} inputMode="numeric" placeholder="0" />
+                          <Input name={`registrationFee-${wave}-${categoryIndex}`} inputMode="numeric" placeholder="0" required />
                         </div>
                       ))}
                     </div>
@@ -171,7 +200,19 @@ export function DetailStep() {
         </div>
 
         <Field label={<>Upload Poster <span className="text-xs text-muted-foreground">(max. 5 file, total 5MB)</span>{required}</>} hint="Poster akan dioptimasi ke WebP sebelum upload. Maksimal 5 file dengan total 5MB setelah optimasi.">
-          <Input name="eventPoster" type="file" accept="image/*" multiple required />
+          <Input ref={posterInputRef} name="eventPoster" type="file" accept="image/*" multiple required onChange={(event) => setPosterFiles(Array.from(event.target.files ?? []))} />
+          {posters.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-3">
+              {posters.map((poster) => (
+                <div key={poster.url} className="relative size-24 overflow-hidden rounded-lg border bg-muted">
+                  <Image src={poster.url} alt={poster.file.name} fill sizes="96px" unoptimized className="object-cover" />
+                  <Button aria-label={`Hapus ${poster.file.name}`} className="absolute top-1 right-1 size-6 rounded-full bg-white p-0 text-destructive hover:bg-white/90 hover:text-destructive" size="icon" type="button" variant="outline" onClick={() => removePoster(poster.file)}>
+                    ×
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </Field>
       </div>
     </section>

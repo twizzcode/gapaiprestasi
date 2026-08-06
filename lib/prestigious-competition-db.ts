@@ -3,10 +3,12 @@ import { db } from "@/db"
 import { prestigiousCompetition } from "@/db/schema"
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm"
 import type { SQL } from "drizzle-orm"
-import { statusFromSchedule } from "@/lib/competition/detail/status"
+import { programStatusRanks, statusFromSchedule } from "@/lib/competition/detail/status"
 import type { CompetitionCategory, CompetitionLevel, CompetitionProgram, CompetitionYear, ProgramStatus } from "@/lib/competition/detail/types"
+import { storageFileUrl } from "@/lib/storage-server"
 
 export type PrestigiousCompetitionRow = typeof prestigiousCompetition.$inferSelect
+export type PrestigiousTableQueryRow = Omit<PrestigiousCompetitionRow, "payload"> & { payload: Payload | null }
 export type PrestigiousSort = "star" | "status"
 export type PrestigiousPublishedFilter = "all" | "published" | "draft"
 
@@ -26,12 +28,58 @@ type Payload = {
   badges?: string[]
 }
 
-function statusFromText(value: string): ProgramStatus {
-  if (["coming_soon", "open", "closing_soon", "ongoing", "closed", "finished"].includes(value)) return value as ProgramStatus
-  if (value === "Dibuka") return "open"
-  if (value === "Extend") return "closing_soon"
-  if (value === "Tutup") return "closed"
-  return "open"
+const tablePayload = sql<Payload | null>`jsonb_strip_nulls(jsonb_build_object(
+  'shortName', ${prestigiousCompetition.payload}->'shortName',
+  'description', ${prestigiousCompetition.payload}->'description',
+  'level', ${prestigiousCompetition.payload}->'level',
+  'category', ${prestigiousCompetition.payload}->'category',
+  'activeYear', ${prestigiousCompetition.payload}->'activeYear',
+  'availableYears', ${prestigiousCompetition.payload}->'availableYears',
+  'status', ${prestigiousCompetition.payload}->'status',
+  'officialWebsite', ${prestigiousCompetition.payload}->'officialWebsite',
+  'registrationUrl', ${prestigiousCompetition.payload}->'registrationUrl',
+  'logoStorageKey', ${prestigiousCompetition.payload}->'logoStorageKey',
+  'year', CASE WHEN ${prestigiousCompetition.payload}->'year' IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object(
+    'year', ${prestigiousCompetition.payload}->'year'->'year',
+    'status', ${prestigiousCompetition.payload}->'year'->'status',
+    'summary', ${prestigiousCompetition.payload}->'year'->'summary',
+    'description', ${prestigiousCompetition.payload}->'year'->'description',
+    'registrationMethod', ${prestigiousCompetition.payload}->'year'->'registrationMethod',
+    'eligibility', ${prestigiousCompetition.payload}->'year'->'eligibility',
+    'nearestDeadline', ${prestigiousCompetition.payload}->'year'->'nearestDeadline',
+    'timeline', ${prestigiousCompetition.payload}->'year'->'timeline',
+    'logoUrl', ${prestigiousCompetition.payload}->'year'->'logoUrl',
+    'logoStorageKey', ${prestigiousCompetition.payload}->'year'->'logoStorageKey'
+  )) END,
+  'years', COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+    'year', item->'year',
+    'status', item->'status',
+    'summary', item->'summary',
+    'description', item->'description',
+    'registrationMethod', item->'registrationMethod',
+    'eligibility', item->'eligibility',
+    'nearestDeadline', item->'nearestDeadline',
+    'timeline', item->'timeline',
+    'logoUrl', item->'logoUrl',
+    'logoStorageKey', item->'logoStorageKey'
+  ))) FROM jsonb_array_elements(COALESCE(${prestigiousCompetition.payload}->'years', '[]'::jsonb)) item), '[]'::jsonb),
+  'badges', ${prestigiousCompetition.payload}->'badges'
+))`
+
+const prestigiousTableSelect = {
+  id: prestigiousCompetition.id,
+  name: prestigiousCompetition.name,
+  slug: prestigiousCompetition.slug,
+  category: prestigiousCompetition.category,
+  participant: prestigiousCompetition.participant,
+  organizer: prestigiousCompetition.organizer,
+  requirement: prestigiousCompetition.requirement,
+  deadline: prestigiousCompetition.deadline,
+  payload: tablePayload,
+  stars: prestigiousCompetition.stars,
+  isPublished: prestigiousCompetition.isPublished,
+  createdAt: prestigiousCompetition.createdAt,
+  updatedAt: prestigiousCompetition.updatedAt,
 }
 
 function participantFromText(value: string): CompetitionYear["eligibility"]["participantFormat"] {
@@ -82,8 +130,6 @@ export function createBlankPrestigiousCompetitionValues() {
     organizer: "",
     requirement: "",
     deadline: "",
-    status: "open",
-    logoUrl: null,
     payload: {
       shortName: "Lomba Baru",
       description: "",
@@ -109,7 +155,7 @@ function fallbackYear(row: PrestigiousCompetitionRow): CompetitionYear {
 
   return {
     year,
-    status: statusFromText(row.status),
+    status: (row.payload as Payload | null)?.status ?? "open",
     summary: `${row.name} diselenggarakan oleh ${row.organizer}.`,
     description: String((row.payload as Payload | null)?.description ?? row.requirement),
     registrationMethod: "direct",
@@ -126,11 +172,25 @@ function fallbackYear(row: PrestigiousCompetitionRow): CompetitionYear {
   }
 }
 
-export function rowToCompetitionProgram(row: PrestigiousCompetitionRow): CompetitionProgram & { isPublished: boolean } {
+function latestYearLogo(years: CompetitionYear[]) {
+  return [...years].sort((a, b) => b.year - a.year).find((item) => item.logoUrl)?.logoUrl
+}
+
+export function rowToCompetitionProgram(row: PrestigiousCompetitionRow | PrestigiousTableQueryRow): CompetitionProgram & { isPublished: boolean } {
   const payload = row.payload as Payload | null
   const yearItems = payload?.years?.length ? payload.years : [payload?.year ?? fallbackYear(row)]
   const year = yearItems.find((item) => item.year === payload?.activeYear) ?? yearItems[0]
   const years = payload?.availableYears?.length ? payload.availableYears : yearItems.map((item) => item.year)
+  const logoUrl = storageFileUrl(year.logoUrl ?? latestYearLogo(yearItems))
+  const statusYear = { ...year, timeline: year.timeline ?? [] }
+  const displayYears = yearItems.map((item) => ({
+    ...item,
+    timeline: item.timeline ?? [],
+    schemes: item.schemes ?? [],
+    documents: (item.documents ?? []).map((document) => ({ ...document, url: storageFileUrl(document.url) ?? document.url })),
+    links: item.links ?? [],
+    logoUrl: storageFileUrl(item.logoUrl),
+  }))
 
   return {
     id: row.id,
@@ -138,8 +198,8 @@ export function rowToCompetitionProgram(row: PrestigiousCompetitionRow): Competi
     name: row.name,
     shortName: payload?.shortName ?? row.name,
     description: payload?.description ?? year.description ?? row.requirement,
-    logoUrl: row.logoUrl ?? undefined,
-    logoStorageKey: payload?.logoStorageKey,
+    logoUrl,
+    logoStorageKey: year.logoStorageKey ?? payload?.logoStorageKey,
     organizer: {
       id: row.organizer.toLowerCase().replaceAll(" ", "-"),
       name: row.organizer,
@@ -151,14 +211,14 @@ export function rowToCompetitionProgram(row: PrestigiousCompetitionRow): Competi
     category: payload?.category ?? row.category.split(",").map((item) => item.trim()).filter(Boolean) as CompetitionCategory[],
     activeYear: payload?.activeYear ?? year.year,
     availableYears: years,
-    status: payload?.status ?? statusFromText(row.status),
+    status: payload?.status ?? statusFromSchedule(statusYear),
     isFeatured: true,
     isVerified: true,
     isPublished: row.isPublished,
     officialWebsite: payload?.officialWebsite,
     registrationUrl: payload?.registrationUrl,
     badges: payload?.badges,
-    years: yearItems,
+    years: displayYears,
     discussions: [],
   }
 }
@@ -178,7 +238,7 @@ export function rowToPrestigiousTableRow(row: PrestigiousCompetitionRow) {
     deadline: formatIndonesianDate(year.nearestDeadline?.date ?? row.deadline),
     status: statusFromSchedule(year),
     stars: row.stars,
-    logoUrl: row.logoUrl,
+    logoUrl: program.logoUrl,
   }
 }
 
@@ -190,15 +250,16 @@ export function prestigiousSearch(query: string) {
         ilike(prestigiousCompetition.participant, `%${query}%`),
         ilike(prestigiousCompetition.organizer, `%${query}%`),
         ilike(prestigiousCompetition.requirement, `%${query}%`),
-        ilike(prestigiousCompetition.deadline, `%${query}%`),
-        ilike(prestigiousCompetition.status, `%${query}%`)
+        ilike(prestigiousCompetition.deadline, `%${query}%`)
       )
     : undefined
 }
 
 export const getPublishedPrestigiousCompetitionSlugs = cache(async () => db.select({ slug: prestigiousCompetition.slug }).from(prestigiousCompetition).where(eq(prestigiousCompetition.isPublished, true)))
 
-const statusRankSql = sql<number>`case ${prestigiousCompetition.status} when 'open' then 0 when 'closing_soon' then 1 when 'ongoing' then 2 when 'coming_soon' then 3 when 'closed' then 4 when 'finished' then 5 else 6 end`
+function prestigiousStatusRank(row: PrestigiousCompetitionRow) {
+  return programStatusRanks[rowToPrestigiousTableRow(row).status]
+}
 
 function pageOffset(total: number, pageSize: number, page: number) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
@@ -214,8 +275,13 @@ export async function getPublishedPrestigiousCompetitionPage({ page, pageSize, q
   const where = filters.length > 1 ? and(...filters) : filters[0]
   const [{ total }] = await db.select({ total: count() }).from(prestigiousCompetition).where(where)
   const { currentPage, offset } = pageOffset(total, pageSize, page)
-  const orderBy = sort === "status" ? [statusRankSql, desc(prestigiousCompetition.stars)] : [desc(prestigiousCompetition.stars)]
-  const rows = await db.select().from(prestigiousCompetition).where(where).orderBy(...orderBy).limit(pageSize).offset(offset)
+  if (sort === "status") {
+    const rows = await db.select(prestigiousTableSelect).from(prestigiousCompetition).where(where)
+    const sortedRows = rows.sort((a, b) => prestigiousStatusRank(a) - prestigiousStatusRank(b) || b.stars - a.stars)
+
+    return { rows: sortedRows.slice(offset, offset + pageSize), total, page: currentPage }
+  }
+  const rows = await db.select(prestigiousTableSelect).from(prestigiousCompetition).where(where).orderBy(desc(prestigiousCompetition.stars)).limit(pageSize).offset(offset)
 
   return { rows, total, page: currentPage }
 }
@@ -234,8 +300,8 @@ export async function getPrestigiousCompetitionAdminPage({ page, pageSize, query
   const filters = prestigiousAdminFilters(query, status, published)
   const where = filters.length ? and(...filters) : undefined
   const dbRows = where
-    ? await db.select().from(prestigiousCompetition).where(where).orderBy(desc(prestigiousCompetition.createdAt))
-    : await db.select().from(prestigiousCompetition).orderBy(desc(prestigiousCompetition.createdAt))
+    ? await db.select(prestigiousTableSelect).from(prestigiousCompetition).where(where).orderBy(desc(prestigiousCompetition.createdAt))
+    : await db.select(prestigiousTableSelect).from(prestigiousCompetition).orderBy(desc(prestigiousCompetition.createdAt))
   const filteredRows = status === "all" ? dbRows : dbRows.filter((row) => rowToPrestigiousTableRow(row).status === status)
   const { currentPage, offset } = pageOffset(filteredRows.length, pageSize, page)
 

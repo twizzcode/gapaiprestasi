@@ -1,12 +1,14 @@
 "use client"
 
 import {
+  AlertDiamondIcon,
   Book03Icon,
   Bookmark02Icon,
   Calendar02Icon,
   CopyCheckIcon,
   CopyIcon,
   Facebook01Icon,
+  Fire02Icon,
   Call02Icon,
   FavouriteIcon,
   Globe02Icon,
@@ -24,13 +26,12 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { CompetitionImage, LikeButton, Organizer } from "@/components/competition/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { competitionSocialUrl, formatCompetitionDate, formatCompetitionPrice } from "@/lib/competition/utils"
 
@@ -38,7 +39,6 @@ type CompetitionReviewDialogData = {
   name: string
   slug?: string
   type: string
-  posterUrl?: string | null
   posterUrls?: string[] | null
   logoUrl?: string | null
   organizer: string
@@ -60,10 +60,13 @@ type CompetitionReviewDialogData = {
   views: number | string
 }
 
-export function CompetitionReviewDialog({ competition, liked, onLike, onSave, saved }: { competition: CompetitionReviewDialogData; liked?: boolean; onLike?: () => void; onSave?: () => void; saved?: boolean }) {
+export function CompetitionReviewDialog({ competition, detailBasePath = "/lomba", kind = "lomba", liked, onLike, onSave, saved }: { competition: CompetitionReviewDialogData; detailBasePath?: string; kind?: string; liked?: boolean; onLike?: () => void; onSave?: () => void; saved?: boolean }) {
   const [copied, setCopied] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
-  const posterUrls = competition.posterUrls?.length ? competition.posterUrls : competition.posterUrl ? [competition.posterUrl] : []
+  const [activePoster, setActivePoster] = useState(0)
+  const [origin, setOrigin] = useState("")
+  const posterUrls = competition.posterUrls ?? []
+  const activePosterUrl = posterUrls[activePoster] ?? posterUrls[0]
   const contacts = [
     [InstagramIcon, "Instagram", competitionSocialUrl(competition.organizerInstagram, "instagram.com")],
     [Globe02Icon, "Website", competitionSocialUrl(competition.organizerWebsite)],
@@ -79,7 +82,9 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
     if (categoryCount === 1) return [`Gelombang ${index + 1}: ${formatCompetitionPrice(entries[0]?.[1] ?? "0")}`]
     return [`Gelombang ${index + 1}`, ...entries.map(([category, price]) => `${category}: ${formatCompetitionPrice(price)}`)]
   }) ?? [competition.fee]
-  const shareUrl = typeof window === "undefined" ? "" : `${window.location.origin}/lomba/${competition.slug ?? ""}`
+  const shareUrl = origin ? `${origin}${detailBasePath}/${competition.slug ?? ""}` : ""
+  const reportText = `Halo Admin Gapai Prestasi, saya ingin melaporkan masalah pada informasi lomba berikut:\n\nNama lomba: ${competition.name}\nLink lomba: ${shareUrl}\nMasalah yang ditemukan: [Jelaskan masalah, misalnya link tidak bisa dibuka, jadwal tidak sesuai, dokumen tidak tersedia, atau informasi kurang tepat]\n\nDetail tambahan:\n[Tuliskan penjelasan lebih lengkap jika diperlukan]\n\nMohon bantuannya untuk diperiksa dan diperbaiki. Terima kasih.`
+  const reportUrl = `https://wa.me/628815897488?text=${encodeURIComponent(reportText)}`
   const viewText = typeof competition.views === "number" ? `${competition.views}x` : competition.views
   const encodedShareUrl = encodeURIComponent(shareUrl)
   const encodedTitle = encodeURIComponent(competition.name)
@@ -89,6 +94,10 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
     [WhatsappIcon, "WhatsApp", `https://wa.me/?text=${encodedTitle}%20${encodedShareUrl}`],
     [NewTwitterIcon, "X / Twitter", `https://twitter.com/intent/tweet?url=${encodedShareUrl}&text=${encodedTitle}`],
   ] as const
+  useEffect(() => {
+    queueMicrotask(() => setOrigin(window.location.origin))
+  }, [])
+
   const copyShareUrl = async () => {
     if (!shareUrl) return
 
@@ -110,13 +119,24 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
   return (
     <DialogContent className="max-h-[85vh] overflow-y-auto p-0 sm:max-w-[95vw] md:max-w-[1200px] md:overflow-hidden" showCloseButton>
       <div className="flex flex-col gap-4 p-4 md:h-[calc(85vh-4.5rem)] md:flex-row">
-        <Card className="w-full overflow-hidden border-0 py-0 shadow-none md:h-full md:w-2/5 md:border md:shadow">
-          <div className="grid h-full gap-4 overflow-y-auto md:p-4">
-            {posterUrls.length > 0 ? posterUrls.map((url) => (
-              <CompetitionImage image={url} key={url} name={competition.name} />
-            )) : <CompetitionImage name={competition.name} />}
+        <div className="w-full md:h-full md:w-2/5">
+          <div className="grid gap-3 md:h-full md:grid-rows-[minmax(0,1fr)_auto]">
+            <div className="relative aspect-[4/5] min-h-0 overflow-hidden rounded-xl bg-muted md:aspect-auto">
+              {activePosterUrl ? <Image src={activePosterUrl} alt={competition.name} fill sizes="(min-width: 768px) 40vw, 95vw" unoptimized={activePosterUrl.startsWith("blob:")} className="object-contain" /> : <CompetitionImage name={competition.name} />}
+            </div>
+            <div className="grid grid-cols-5 gap-3">
+              {Array.from({ length: 5 }, (_, index) => {
+                const url = posterUrls[index]
+
+                return url ? (
+                  <button key={url} aria-label={`Lihat poster ${index + 1}`} className={`relative aspect-square overflow-hidden rounded-lg bg-muted ${activePoster === index ? "ring-2 ring-primary" : ""}`} type="button" onClick={() => setActivePoster(index)}>
+                    <Image src={url} alt={`${competition.name} ${index + 1}`} fill sizes="96px" unoptimized={url.startsWith("blob:")} className="object-cover" />
+                  </button>
+                ) : <div key={index} className="aspect-square rounded-lg bg-muted" />
+              })}
+            </div>
           </div>
-        </Card>
+        </div>
 
         <div className="flex w-full flex-col overflow-hidden md:h-full md:w-3/5 md:rounded-xl md:border md:shadow">
           <div className="flex-1 space-y-4 overflow-y-visible md:overflow-y-auto md:p-4">
@@ -139,17 +159,17 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
             </div>
             <div className="border-t pt-4"><Organizer image={competition.logoUrl ?? undefined} logoSize="size-10" organizer={competition.organizer} /></div>
             <div className="flex gap-2 border-t pt-4">
-              {competition.guideUrl && <a className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.guideUrl} rel="noreferrer" target="_blank"><HugeiconsIcon icon={Book03Icon} className="size-4" />Buku Panduan</a>}
-              <Button aria-pressed={saved} aria-label="Simpan lomba" className="aspect-square h-10 p-0 data-[pressed=true]:bg-background data-[pressed=true]:text-foreground" data-pressed={saved} onClick={onSave} type="button" variant="outline"><HugeiconsIcon icon={Bookmark02Icon} className={`size-4 ${saved ? "fill-current" : ""}`} /></Button>
-              <Button aria-label="Bagikan lomba" className="aspect-square h-10 p-0" onClick={() => {
+              {competition.guideUrl && <a className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/80" href={competition.guideUrl} rel="noreferrer" target="_blank"><HugeiconsIcon icon={Book03Icon} className="size-4" />Buku Panduan</a>}
+              <Button aria-pressed={saved} aria-label={`Simpan ${kind}`} className="aspect-square h-10 p-0 data-[pressed=true]:bg-background data-[pressed=true]:text-foreground" data-pressed={saved} onClick={onSave} type="button" variant="outline"><HugeiconsIcon icon={Bookmark02Icon} className={`size-4 ${saved ? "fill-current" : ""}`} /></Button>
+              <Button aria-label={`Bagikan ${kind}`} className="aspect-square h-10 p-0" onClick={() => {
                 setCopied(false)
                 setShareOpen(true)
               }} type="button" variant="outline"><HugeiconsIcon icon={SentIcon} className="size-4" /></Button>
             </div>
-            <p className="text-sm leading-6 text-muted-foreground">{competition.description}</p>
+            <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">{competition.description}</p>
             <div className="rounded-xl border bg-background p-4 text-center">
               <div className="mx-auto mb-3 size-16 overflow-hidden">
-                {competition.logoUrl && <Image src={competition.logoUrl} alt={competition.organizer} width={64} height={64} className="size-full object-contain" />}
+                {competition.logoUrl && <Image src={competition.logoUrl} alt={competition.organizer} width={64} height={64} unoptimized className="size-full object-contain" />}
               </div>
               <h4 className="font-semibold">{competition.organizer}</h4>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{competition.organizerDescription}</p>
@@ -159,7 +179,8 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
           </div>
 
           <div className="hidden gap-2 border-t p-4 md:flex">
-            <a className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.registrationUrl ?? "#"} rel="noreferrer" target={competition.registrationUrl ? "_blank" : undefined}>Daftar Sekarang</a>
+            <a className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/80" href={competition.registrationUrl ?? "#"} rel="noreferrer" target={competition.registrationUrl ? "_blank" : undefined}><HugeiconsIcon icon={Fire02Icon} className="size-4" />Daftar Sekarang</a>
+            <Button nativeButton={false} render={<a href={reportUrl} target="_blank" rel="noreferrer" aria-label={`Laporkan ${kind}`} />} className="size-9 p-0" variant="outline"><HugeiconsIcon icon={AlertDiamondIcon} className="size-4" /></Button>
             <LikeButton liked={liked} onClick={onLike} size="md" />
           </div>
         </div>
@@ -193,7 +214,8 @@ export function CompetitionReviewDialog({ competition, liked, onLike, onSave, sa
       )}
 
       <DialogFooter className="sticky bottom-0 mx-0 mb-0 flex-row gap-2 border-t bg-background p-4 md:hidden">
-        <a className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/80" href={competition.registrationUrl ?? "#"} rel="noreferrer" target={competition.registrationUrl ? "_blank" : undefined}>Daftar Sekarang</a>
+        <a className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-primary text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/80" href={competition.registrationUrl ?? "#"} rel="noreferrer" target={competition.registrationUrl ? "_blank" : undefined}><HugeiconsIcon icon={Fire02Icon} className="size-4" />Daftar Sekarang</a>
+        <Button nativeButton={false} render={<a href={reportUrl} target="_blank" rel="noreferrer" aria-label={`Laporkan ${kind}`} />} className="size-9 p-0" variant="outline"><HugeiconsIcon icon={AlertDiamondIcon} className="size-4" /></Button>
         <LikeButton liked={liked} onClick={onLike} size="md" />
       </DialogFooter>
     </DialogContent>

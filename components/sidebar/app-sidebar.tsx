@@ -13,13 +13,13 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ComputerTerminalIcon, RoboticIcon, BookOpen02Icon, Clock01Icon } from "@hugeicons/core-free-icons"
+import { Award04Icon, Money01Icon, CrownPlusIcon, Clock01Icon } from "@hugeicons/core-free-icons"
 
 const data = {
   user: {
     name: "Umum",
     email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
+    avatar: "",
   },
   schoolLevels: [
     {
@@ -54,7 +54,7 @@ const data = {
       url: "/beasiswa",
       description: "Info beasiswa",
       icon: (
-        <HugeiconsIcon icon={ComputerTerminalIcon} strokeWidth={2} />
+        <HugeiconsIcon icon={Money01Icon} strokeWidth={2} />
       ),
     },
     {
@@ -62,7 +62,7 @@ const data = {
       url: "/lomba",
       description: "Kompetisi pelajar",
       icon: (
-        <HugeiconsIcon icon={RoboticIcon} strokeWidth={2} />
+        <HugeiconsIcon icon={Award04Icon} strokeWidth={2} />
       ),
       items: [
         {
@@ -80,7 +80,7 @@ const data = {
       url: "/pelatihan",
       description: "Workshop, seminar, dan bootcamp",
       icon: (
-        <HugeiconsIcon icon={BookOpen02Icon} strokeWidth={2} />
+        <HugeiconsIcon icon={CrownPlusIcon} strokeWidth={2} />
       ),
     },
   ],

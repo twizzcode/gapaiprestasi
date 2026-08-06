@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight01Icon, ArrowUpRight01Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, PdfIcon, PptIcon } from "@hugeicons/core-free-icons"
+import { ArrowRight01Icon, ArrowUpRight01Icon, DocIcon, File01Icon, FileImageIcon, FolderIcon, Link01Icon, PdfIcon, PptIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 
@@ -26,6 +26,7 @@ type Props = {
 function documentIcon(fileType?: string) {
   const type = fileType?.toLowerCase() ?? ""
 
+  if (type === "link") return Link01Icon
   if (type.includes("pdf")) return PdfIcon
   if (type.includes("ppt") || type.includes("presentation")) return PptIcon
   if (type.includes("doc") || type.includes("word")) return DocIcon

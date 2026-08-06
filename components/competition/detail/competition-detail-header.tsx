@@ -65,6 +65,7 @@ export function CompetitionDetailHeader({
     setIsSaved(nextSaved)
     fetch(`/api/prestigious-competitions/${program.slug}/save`, { method: nextSaved ? "POST" : "DELETE" })
       .then((response) => {
+        if (response.status === 401) window.location.href = "/login"
         if (!response.ok) throw new Error()
       })
       .catch(() => setIsSaved(isSaved))
@@ -115,7 +116,7 @@ export function CompetitionDetailHeader({
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex flex-col items-center gap-5 md:flex-row md:items-stretch md:justify-center">
           <div className={`relative flex aspect-[3/2] w-48 shrink-0 items-center justify-center p-3 text-3xl font-semibold md:w-[16.5rem] md:text-4xl ${logoUrl ? "" : "rounded-xl border bg-muted"}`}>
-            {logoUrl ? <Image src={logoUrl} alt={`Logo ${program.name}`} fill sizes="(min-width: 768px) 16.5rem, 12rem" className="object-contain p-3" /> : (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
+            {logoUrl ? <Image src={logoUrl} alt={`Logo ${program.name}`} fill sizes="(min-width: 768px) 16.5rem, 12rem" unoptimized className="object-contain p-3" /> : (program.shortName?.slice(0, 3) ?? program.name.slice(0, 2))}
           </div>
           <div className="min-w-0 space-y-3">
             <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-5xl">

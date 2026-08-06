@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { LandingFooter } from "@/components/landing-footer"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 
 const goals = [
   {
@@ -103,13 +104,18 @@ export default function AboutUsPage() {
             <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
               Temukan kesempatan yang sesuai dengan minat dan tujuanmu. Karena setiap prestasi besar selalu dimulai dari satu langkah kecil.
             </p>
-            <Link
-              href="http://app.lvh.me:3000"
-              className="mt-8 inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
-            >
-              Mulai sekarang
-              <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4" />
-            </Link>
+            <Dialog>
+              <DialogTrigger className="mt-8 inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
+                Mulai sekarang
+                <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4" />
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Coming Soon</DialogTitle>
+                  <DialogDescription>Fitur sedang disiapkan. Tunggu update berikutnya.</DialogDescription>
+                </DialogHeader>
+              </DialogContent>
+            </Dialog>
           </section>
 
           <LandingFooter />
