@@ -307,7 +307,7 @@ function deleteStoredFile(key: string) {
   return fetch(prestigiousFileDeletePath(key), { method: "DELETE" })
 }
 
-type EditableDocument = CompetitionDocument & { folder: string; storageKey?: string }
+type EditableDocument = CompetitionDocument & { folder: string }
 
 const documentTypeOptions = [
   { value: "PDF", icon: PdfIcon },
@@ -685,7 +685,6 @@ function sectionFromForm(year: CompetitionYear, section: string, formData: FormD
       fileType: values(formData, "documentFileType")[index] || "FILE",
       fileSize: Number(values(formData, "documentFileSize")[index]) || undefined,
       url: values(formData, "documentUrl")[index] || "#",
-      storageKey: values(formData, "documentStorageKey")[index],
       sourceName: values(formData, "documentFolder")[index],
       isOfficial: true,
       isVerified: true,
@@ -803,7 +802,6 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
         logoFormData.set("id", program.id)
         logoFormData.set("slug", nextSlug)
         logoFormData.set("year", String(year.year))
-        logoFormData.set("purpose", "logo")
         const uploadResponse = await fetch(prestigiousFilesPath, { method: "POST", body: logoFormData })
         const uploaded = await uploadResponse.json() as { key?: string; url?: string }
 
@@ -812,8 +810,9 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
         logoUrl = uploaded.url ?? logoUrl
       }
 
-      const logoStorageKey = logoUrl ? newLogoKey ?? oldLogoKey : undefined
-      const nextYears = program.years.map((item) => item.year === year.year ? { ...item, logoUrl: logoUrl ?? undefined, logoStorageKey } : item)
+      const savedLogoUrl = newLogoKey ?? (logoUrl ? oldLogoKey ?? logoUrl : undefined)
+      const logoStorageKey = savedLogoUrl ? newLogoKey ?? oldLogoKey : undefined
+      const nextYears = program.years.map((item) => item.year === year.year ? { ...item, logoUrl: savedLogoUrl, logoStorageKey } : item)
       const response = await fetch("/api/admin/prestigious-competitions", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -821,7 +820,6 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
           id: program.id,
           name,
           slug: nextSlug,
-          logoUrl: program.logoUrl ?? null,
           isPublished,
           payload: {
             description: formData.get("description"),
@@ -841,7 +839,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
 
       const badges = formData.getAll("badge").map(String).filter(Boolean)
       setProgram((current) => ({ ...current, name, slug: nextSlug, description: String(formData.get("description") ?? current.description), years: nextYears, officialWebsite: String(formData.get("officialWebsite") ?? current.officialWebsite), badges }))
-      if (nextSlug !== program.slug) router.replace(`/lomba-bergengsi/${nextSlug}${window.location.search}`)
+      if (nextSlug !== program.slug) router.replace(`/admin/lomba-bergengsi/${nextSlug}${window.location.search}`)
       setHeroName(name)
       setHeroWebsite(String(formData.get("officialWebsite") ?? ""))
       setLogoPreviews((current) => ({ ...current, [year.year]: logoUrl ?? undefined }))
@@ -862,11 +860,7 @@ export function AdminPrestigiousEditClient({ initialProgram, initialYear, active
     setIsSaving(true)
 
     try {
-      const documents = items.map((item) => {
-        const document = { ...item }
-        delete document.storageKey
-        return document
-      })
+      const documents = items
       const years = program.years.map((item) => item.year === year.year ? { ...item, folders, documents } : item)
       const response = await fetch("/api/admin/prestigious-competitions", {
         method: "PUT",

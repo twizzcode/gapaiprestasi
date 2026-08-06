@@ -1,3 +1,5 @@
+"use client"
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,10 +12,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { useState } from "react"
 
 export function CreatePrestigiousCompetitionButton({ action }: { action: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button />}>Tambah Lomba</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -22,7 +27,10 @@ export function CreatePrestigiousCompetitionButton({ action }: { action: () => P
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Batal</AlertDialogCancel>
-          <form action={action}>
+          <form action={async () => {
+            await action()
+            setOpen(false)
+          }}>
             <AlertDialogAction type="submit">Tambah</AlertDialogAction>
           </form>
         </AlertDialogFooter>
