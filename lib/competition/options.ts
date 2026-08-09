@@ -21,6 +21,6 @@ export const competitionCategories = [
   "Lainnya",
 ] as const
 
-export const participantTypes = ["Mahasiswa", "SMA", "SMP", "SD", "Umum"] as const
+export const participantTypes = ["Umum", "Mahasiswa", "SMA", "SMP", "SD"] as const
 
 export const activityTypes = ["Online & Offline", "Online", "Offline"] as const

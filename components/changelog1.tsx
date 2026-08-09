@@ -27,6 +27,19 @@ export interface Changelog1Props {
 
 export const defaultEntries: ChangelogEntry[] = [
   {
+    version: "Version 1.0.1",
+    date: "August 9, 2026",
+    title: "Filter jenjang dan theme default",
+    description:
+      "Perbaikan sinkronisasi jenjang sidebar, filter peserta lomba, dan default theme light.",
+    items: [
+      "Samakan sumber urutan jenjang sidebar dan filter peserta lomba",
+      "Tambah dukungan peserta Umum di lomba agar tetap tampil di semua jenjang",
+      "Hapus pilihan Umum dari filter lomba bergengsi dan reset ke Semua saat sidebar memilih Umum",
+      "Ubah default theme ke light dan matikan system preference",
+    ],
+  },
+  {
     version: "Version 0.1.0-beta.1",
     date: "August 6, 2026",
     title: "Security audit fixes and training feature",

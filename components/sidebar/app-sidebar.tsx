@@ -6,6 +6,7 @@ import { NavMain } from "@/components/sidebar/nav-main"
 import { NavSecondary } from "@/components/sidebar/nav-secondary"
 import { NavUser } from "@/components/sidebar/nav-user"
 import { TeamSwitcher, type SchoolLevel } from "@/components/sidebar/team-switcher"
+import { participantTypes } from "@/lib/competition/options"
 import {
   Sidebar,
   SidebarContent,
@@ -15,39 +16,36 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Award04Icon, Money01Icon, CrownPlusIcon, Clock01Icon } from "@hugeicons/core-free-icons"
 
+const schoolLevelDetails: Record<typeof participantTypes[number], Omit<SchoolLevel, "name">> = {
+  Umum: {
+    logo: "/icon/umum.webp",
+    description: "Semua jenjang",
+  },
+  Mahasiswa: {
+    logo: "/icon/mahasiswa.webp",
+    description: "Perguruan tinggi",
+  },
+  SMA: {
+    logo: "/icon/sma.webp",
+    description: "Sekolah menengah atas",
+  },
+  SMP: {
+    logo: "/icon/smp.webp",
+    description: "Sekolah menengah pertama",
+  },
+  SD: {
+    logo: "/icon/sd.webp",
+    description: "Sekolah dasar",
+  },
+}
+
 const data = {
   user: {
     name: "Umum",
     email: "m@example.com",
     avatar: "",
   },
-  schoolLevels: [
-    {
-      name: "Umum",
-      logo: "/icon/umum.webp",
-      description: "Semua jenjang",
-    },
-    {
-      name: "Mahasiswa",
-      logo: "/icon/mahasiswa.webp",
-      description: "Perguruan tinggi",
-    },
-    {
-      name: "SMA",
-      logo: "/icon/sma.webp",
-      description: "Sekolah menengah atas",
-    },
-    {
-      name: "SMP",
-      logo: "/icon/smp.webp",
-      description: "Sekolah menengah pertama",
-    },
-    {
-      name: "SD",
-      logo: "/icon/sd.webp",
-      description: "Sekolah dasar",
-    },
-  ],
+  schoolLevels: participantTypes.map((name) => ({ name, ...schoolLevelDetails[name] })),
   navMain: [
     {
       title: "Beasiswa",

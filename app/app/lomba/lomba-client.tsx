@@ -24,7 +24,7 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { competitionCategories } from "@/lib/competition/options"
+import { competitionCategories, participantTypes } from "@/lib/competition/options"
 import { pageNumbers } from "@/lib/competition/utils"
 
 const pageSize = 20
@@ -72,7 +72,7 @@ type Competition = {
   views: string
 }
 
-const participants = ["Mahasiswa", "SMA", "SMP", "SD"]
+const participants: string[] = [...participantTypes]
 const fees = ["Gratis & Berbayar", "Gratis", "Berbayar"]
 const locations = ["Online & Offline", "Online", "Offline"]
 
@@ -332,6 +332,8 @@ export function LombaClient({ initialCompetitions, initialLikedSlugs = [], initi
       competitionTypes.some((type) => selectedCategories.includes(type))
     const matchesParticipant =
       selectedParticipants.length === 0 ||
+      selectedParticipants.includes("Umum") ||
+      competition.participant.includes("Umum") ||
       selectedParticipants.some((participant) =>
         competition.participant.includes(participant)
       )

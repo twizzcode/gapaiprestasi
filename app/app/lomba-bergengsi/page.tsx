@@ -24,7 +24,7 @@ const sortOptions = [
   ["star", "Star"],
   ["status", "Status"],
 ] as const
-const participantOptions = ["Mahasiswa", "Umum", "SD", "SMP", "SMA"] as const
+const participantOptions = ["Mahasiswa", "SD", "SMP", "SMA"] as const
 
 export const metadata: Metadata = {
   title: "Lomba Bergengsi",
