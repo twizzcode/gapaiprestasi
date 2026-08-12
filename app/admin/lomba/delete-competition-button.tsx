@@ -1,6 +1,6 @@
 "use client"
 
-import { Delete02Icon } from "@hugeicons/core-free-icons"
+import { Delete02Icon, Download01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import {
@@ -52,6 +52,25 @@ export function UnpublishCompetitionButton({ formId }: { formId: string }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+export function DownloadCompetitionImagesButton({ urls, name }: { urls: string[]; name: string }) {
+  const downloadImages = () => {
+    urls.forEach((url, index) => {
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${name}-poster-${index + 1}`
+      document.body.append(link)
+      link.click()
+      link.remove()
+    })
+  }
+
+  return (
+    <Button aria-label="Download semua gambar" disabled={urls.length === 0} size="icon-xs" type="button" variant="outline" onClick={downloadImages}>
+      <HugeiconsIcon icon={Download01Icon} className="size-3.5" />
+    </Button>
   )
 }
 

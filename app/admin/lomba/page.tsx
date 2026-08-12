@@ -21,7 +21,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { pageNumbers } from "@/lib/competition/utils"
 import { requireAdmin } from "@/lib/auth-utils"
-import { ApproveCompetitionButton, DeleteCompetitionButton, UnpublishCompetitionButton } from "./delete-competition-button"
+import { ApproveCompetitionButton, DeleteCompetitionButton, DownloadCompetitionImagesButton, UnpublishCompetitionButton } from "./delete-competition-button"
 import {
   Table,
   TableBody,
@@ -91,6 +91,7 @@ function AdminCompetitionRow({ comp }: { comp: Competition }) {
     logoUrl: storageFileUrl(comp.logoUrl),
     posterUrls: storageFileUrls(comp.posterUrls),
   }
+  const posterUrls = (comp.posterUrls ?? []).map((_, index) => `/api/admin/competitions/${comp.id}/posters/${index}`)
 
   return (
     <TableRow>
@@ -108,6 +109,7 @@ function AdminCompetitionRow({ comp }: { comp: Competition }) {
       </Dialog>
       <TableCell className="text-right">
         <div className="flex justify-end gap-2">
+          <DownloadCompetitionImagesButton urls={posterUrls} name={comp.slug} />
           {comp.reviewStatus === "approved" ? (
             <form action={unpublishCompetition} id={unpublishFormId}>
               <input type="hidden" name="id" value={comp.id} />
