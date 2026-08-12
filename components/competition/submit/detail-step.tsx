@@ -42,10 +42,6 @@ function DropdownField({ options, value, onChange }: { options: string[]; value:
 }
 
 function DateField({ name, date, minDate, onChange }: { name: string; date?: Date; minDate?: Date; onChange: (date?: Date) => void }) {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const minimumDate = minDate && minDate > today ? minDate : today
-
   return (
     <Popover>
       <input name={name} value={date?.toISOString() ?? ""} required className="sr-only" tabIndex={-1} onChange={() => {}} />
@@ -53,23 +49,34 @@ function DateField({ name, date, minDate, onChange }: { name: string; date?: Dat
         {date ? formatCompetitionDate(date) : "Pilih tanggal"}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar mode="single" selected={date} onSelect={onChange} disabled={{ before: minimumDate }} />
+        <Calendar mode="single" selected={date} onSelect={onChange} disabled={minDate ? { before: minDate } : undefined} />
       </PopoverContent>
     </Popover>
   )
 }
 
+function digitsOnly(value: string) {
+  return value.replace(/\D/g, "")
+}
+
+function preventNonDigitInput(event: React.FormEvent<HTMLInputElement>) {
+  const nativeEvent = event.nativeEvent as InputEvent
+  if (nativeEvent.data && /\D/.test(nativeEvent.data)) event.preventDefault()
+}
+
 export function DetailStep() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([competitionCategories[0]])
   const [categorySearch, setCategorySearch] = useState("")
-  const [participant, setParticipant] = useState("Mahasiswa")
+  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([participantTypes[0]])
   const [activityType, setActivityType] = useState("Online & Offline")
   const [waves, setWaves] = useState([1])
   const [dates, setDates] = useState<Record<number, { start?: Date; end?: Date }>>({})
   const posterInputRef = useRef<HTMLInputElement>(null)
   const [posters, setPosters] = useState<{ file: File; url: string }[]>([])
   const filteredCategories = competitionCategories.filter((category) => category.toLowerCase().includes(categorySearch.toLowerCase()))
+  const participantValue = selectedParticipants.includes("Umum") ? "Umum" : selectedParticipants.join(", ")
   const toggleCategory = (category: string) => setSelectedCategories((current) => current.includes(category) ? current.length > 1 ? current.filter((item) => item !== category) : current : [...current, category])
+  const toggleParticipant = (participant: string) => setSelectedParticipants((current) => participant === "Umum" ? ["Umum"] : current.includes(participant) ? current.filter((item) => item !== participant) : [...current.filter((item) => item !== "Umum"), participant])
   const addWave = () => setWaves((current) => [...current, (current.at(-1) ?? 0) + 1])
   const removeWave = (wave: number) => {
     setWaves((current) => current.filter((item) => item !== wave))
@@ -168,7 +175,7 @@ export function DetailStep() {
                       {selectedCategories.map((category, categoryIndex) => (
                         <div key={category} className="grid gap-2 rounded-lg border bg-muted/20 p-3 sm:grid-cols-[1fr_10rem] sm:items-center">
                           <Label className="text-sm font-medium">{category}</Label>
-                          <Input name={`registrationFee-${wave}-${categoryIndex}`} inputMode="numeric" placeholder="0" required />
+                          <Input name={`registrationFee-${wave}-${categoryIndex}`} type="text" inputMode="numeric" pattern="[0-9]*" placeholder="0" required onBeforeInput={preventNonDigitInput} onPaste={(event) => { event.preventDefault(); event.currentTarget.value = digitsOnly(event.clipboardData.getData("text")) }} onChange={(event) => { event.currentTarget.value = digitsOnly(event.currentTarget.value) }} />
                         </div>
                       ))}
                     </div>
@@ -181,8 +188,20 @@ export function DetailStep() {
 
         <div className="grid gap-5 md:grid-cols-2">
           <Field label={<>Sasaran Peserta{required}</>}>
-            <input type="hidden" name="participant" value={participant} />
-            <DropdownField options={[...participantTypes]} value={participant} onChange={setParticipant} />
+            <input type="hidden" name="participant" value={participantValue} />
+            <DropdownMenu>
+              <DropdownMenuTrigger className={`${inputClass} inline-flex w-full items-center justify-between`}>
+                <span className="truncate">{participantValue}</span>
+                <HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={2} className="size-4 shrink-0 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-(--anchor-width)">
+                {participantTypes.map((participant) => (
+                  <DropdownMenuCheckboxItem key={participant} checked={selectedParticipants.includes(participant)} onCheckedChange={() => toggleParticipant(participant)}>
+                    {participant}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Field>
           <Field label={<>Teknis Kegiatan {required}</>}>
             <input type="hidden" name="activityType" value={activityType} />

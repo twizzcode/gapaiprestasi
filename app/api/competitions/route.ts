@@ -70,6 +70,10 @@ function formString(formData: FormData, key: string) {
   return String(formData.get(key) || "").trim()
 }
 
+function formDigits(formData: FormData, key: string) {
+  return formString(formData, key).replace(/\D/g, "")
+}
+
 function formJsonStringArray(formData: FormData, key: string) {
   try {
     const value = JSON.parse(formString(formData, key))
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
     const registrationWaves = waveNumbers.map((wave) => ({
       start: formString(formData, `registrationStart-${wave}`),
       end: formString(formData, `registrationEnd-${wave}`),
-      fees: Object.fromEntries(categories.map((category, index) => [category, formString(formData, `registrationFee-${wave}-${index}`)])),
+      fees: Object.fromEntries(categories.map((category, index) => [category, formDigits(formData, `registrationFee-${wave}-${index}`)])),
     }))
     const deadlineValue = registrationWaves.at(-1)?.end ?? ""
     const feeValues = registrationWaves.flatMap((wave) => Object.values(wave.fees).map(Number))
