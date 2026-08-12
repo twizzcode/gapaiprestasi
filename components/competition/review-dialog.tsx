@@ -63,6 +63,8 @@ type CompetitionReviewDialogData = {
 export function CompetitionReviewDialog({ competition, detailBasePath = "/lomba", kind = "lomba", liked, onLike, onSave, saved }: { competition: CompetitionReviewDialogData; detailBasePath?: string; kind?: string; liked?: boolean; onLike?: () => void; onSave?: () => void; saved?: boolean }) {
   const [copied, setCopied] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const [imageOpen, setImageOpen] = useState(false)
+  const [imageLoading, setImageLoading] = useState(false)
   const [activePoster, setActivePoster] = useState(0)
   const [origin, setOrigin] = useState("")
   const posterUrls = competition.posterUrls ?? []
@@ -121,9 +123,12 @@ export function CompetitionReviewDialog({ competition, detailBasePath = "/lomba"
       <div className="flex flex-col gap-4 p-4 md:h-[calc(85vh-4.5rem)] md:flex-row">
         <div className="w-full md:h-full md:w-2/5">
           <div className="grid gap-3 md:h-full md:grid-rows-[minmax(0,1fr)_auto]">
-            <div className="relative aspect-[4/5] min-h-0 overflow-hidden rounded-xl bg-muted md:aspect-auto">
-              {activePosterUrl ? <Image src={activePosterUrl} alt={competition.name} fill sizes="(min-width: 768px) 40vw, 95vw" unoptimized={activePosterUrl.startsWith("blob:")} className="object-contain" /> : <CompetitionImage name={competition.name} />}
-            </div>
+            <button className="relative block aspect-[4/5] w-full min-h-0 overflow-hidden rounded-xl bg-muted md:aspect-auto" disabled={!activePosterUrl} type="button" onClick={() => {
+              setImageLoading(true)
+              setImageOpen(true)
+            }}>
+              {activePosterUrl ? <Image src={activePosterUrl} alt={competition.name} fill priority sizes="(min-width: 768px) 40vw, 95vw" unoptimized={activePosterUrl.startsWith("blob:")} className="object-contain" /> : <CompetitionImage name={competition.name} />}
+            </button>
             <div className="grid grid-cols-5 gap-3">
               {Array.from({ length: 5 }, (_, index) => {
                 const url = posterUrls[index]
@@ -185,6 +190,17 @@ export function CompetitionReviewDialog({ competition, detailBasePath = "/lomba"
           </div>
         </div>
       </div>
+
+      {imageOpen && activePosterUrl && createPortal(
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4" onClick={() => setImageOpen(false)}>
+          <button aria-label="Tutup gambar" className="absolute top-4 right-4 z-10 flex size-10 items-center justify-center rounded-full bg-background/90 text-2xl leading-none text-foreground" type="button" onClick={() => setImageOpen(false)}>×</button>
+          {imageLoading && <div className="absolute inset-0 flex items-center justify-center"><span className="size-8 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
+          <div className="relative h-full max-h-[92vh] w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+            <Image src={activePosterUrl} alt={competition.name} fill sizes="100vw" unoptimized={activePosterUrl.startsWith("blob:")} className="object-contain" onError={() => setImageLoading(false)} onLoad={() => setImageLoading(false)} />
+          </div>
+        </div>,
+        document.body
+      )}
 
       {shareOpen && createPortal(
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
