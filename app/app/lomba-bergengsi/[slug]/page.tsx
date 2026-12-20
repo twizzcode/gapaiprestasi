@@ -18,7 +18,7 @@ import {
   CompetitionTimelineTab,
 } from "@/components/competition/detail/competition-tabs-content"
 import type { CompetitionProgram, CompetitionYear } from "@/lib/competition/detail/types"
-import { getPublishedPrestigiousCompetitionProgram, getPublishedPrestigiousCompetitionSlugs } from "@/lib/prestigious-competition-db"
+import { getPublishedPrestigiousCompetitionProgram } from "@/lib/prestigious-competition-db"
 import { db } from "@/db"
 import { prestigiousCompetition, savedPrestigiousCompetition } from "@/db/schema"
 import { getSession } from "@/lib/auth-utils"
@@ -35,10 +35,6 @@ const tabContent: Record<CompetitionTab, (props: { program: CompetitionProgram; 
   detail: ({ program, year }) => <CompetitionDetailTab program={program} year={year} />,
   schemes: ({ year }) => <CompetitionSchemesTab year={year} />,
   timeline: ({ year }) => <CompetitionTimelineTab year={year} />,
-}
-
-export async function generateStaticParams() {
-  return getPublishedPrestigiousCompetitionSlugs()
 }
 
 export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {

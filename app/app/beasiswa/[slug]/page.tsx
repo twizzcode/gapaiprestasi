@@ -23,7 +23,7 @@ import { savedScholarship, scholarship as scholarshipTable } from "@/db/schema"
 import { institutionLabel, statusClassNames, type Scholarship } from "@/data/scholarships"
 import { getSession } from "@/lib/auth-utils"
 import { db } from "@/db"
-import { getPublishedScholarship, getPublishedScholarshipSlugs } from "@/lib/scholarship-db"
+import { getPublishedScholarship } from "@/lib/scholarship-db"
 
 type PageProps = {
   params: Promise<{ slug: string }>
@@ -173,11 +173,6 @@ function Sidebar({ scholarship }: { scholarship: Scholarship }) {
       </UISidebar>
     </aside>
   )
-}
-
-export async function generateStaticParams() {
-  const scholarships = await getPublishedScholarshipSlugs()
-  return scholarships.map((scholarship) => ({ slug: scholarship.slug }))
 }
 
 export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {

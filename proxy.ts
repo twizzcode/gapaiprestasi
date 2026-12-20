@@ -52,11 +52,13 @@ export function proxy(request: NextRequest) {
     }
   }
   
-  if (hostname.startsWith("app.")) {
-    if (!url.pathname.startsWith("/api") && !url.pathname.startsWith("/login") && !url.pathname.startsWith("/_next") && !url.pathname.startsWith("/app")) {
-      url.pathname = `/app${url.pathname}`
-      return NextResponse.rewrite(url)
-    }
+  const appPath = /^\/(beasiswa|changelog|lomba|lomba-bergengsi|panduan|pelatihan|pengaturan|simpan)(\/|$)/
+  if (
+    (hostname.startsWith("app.") && !url.pathname.startsWith("/api") && !url.pathname.startsWith("/login") && !url.pathname.startsWith("/_next") && !url.pathname.startsWith("/app")) ||
+    (hostname === authHost && process.env.CLOUDFLARE_WORKER === "1" && appPath.test(url.pathname))
+  ) {
+    url.pathname = `/app${url.pathname}`
+    return NextResponse.rewrite(url)
   }
 
   return NextResponse.next()

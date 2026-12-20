@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gapaiprestasi",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "gapaiprestasi.id/*", "zone_name": "gapaiprestasi.id" }],
+  "vars": {
+    "CLOUDFLARE_WORKER": "1",
+    "BETTER_AUTH_URL": "https://gapaiprestasi.id",
+    "BETTER_AUTH_LOGIN_HOST": "gapaiprestasi.id",
+    "BETTER_AUTH_COOKIE_DOMAIN": ".gapaiprestasi.id"
+  },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "a2bb80fda0ee43dc9120555b10abaabe" }],
+  "secrets": {
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "RESEND_API_KEY",
+      "RESEND_FROM",
+      "R2_ACCOUNT_ID",
+      "R2_ACCESS_KEY_ID",
+      "R2_SECRET_ACCESS_KEY",
+      "R2_BUCKET",
+      "R2_PUBLIC_URL"
+    ]
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "gapaiprestasi" }
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+}

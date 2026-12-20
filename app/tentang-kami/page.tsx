@@ -104,7 +104,7 @@ export default function AboutUsPage() {
               Temukan kesempatan yang sesuai dengan minat dan tujuanmu. Karena setiap prestasi besar selalu dimulai dari satu langkah kecil.
             </p>
             <Link
-              href="https://app.gapaiprestasi.id"
+              href={process.env.NEXT_PUBLIC_APP_URL ?? "https://app.gapaiprestasi.id"}
               className="mt-8 inline-flex items-center gap-2 bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
             >
               Mulai sekarang
